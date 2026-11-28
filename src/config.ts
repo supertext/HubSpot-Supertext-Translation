@@ -103,16 +103,15 @@ export function serverApiKey(
 }
 
 /**
- * *Classic API* for an account: its own choice (Settings → Supertext API key), else, for
- * accounts from before the setting existed, checked when a key was already in use (their keys
- * are API v1 keys), unchecked otherwise.
+ * *Classic API* for an account: its own choice (Settings → Supertext API key), else checked: the
+ * Classic API is the default for every account (new ones and those from before the setting) until
+ * the platform API keeps links and formatting as reliably (see docs/DEVELOPER.md → Supertext API protocol).
  */
 export function usesClassicApi(
-  config: Pick<Config, 'supertextApiKey' | 'supertextApiKeyAccount'>,
+  _config: Pick<Config, 'supertextApiKey' | 'supertextApiKeyAccount'>,
   account: { accountId: string; apiKey: string; classicApi?: boolean },
 ): boolean {
-  if (account.classicApi !== undefined) return account.classicApi;
-  return Boolean(account.apiKey || (config.supertextApiKey && config.supertextApiKeyAccount === account.accountId));
+  return account.classicApi ?? true;
 }
 
 /**

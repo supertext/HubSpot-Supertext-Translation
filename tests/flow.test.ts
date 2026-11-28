@@ -1101,12 +1101,12 @@ describe('Classic API and the platform API', () => {
   const translateCalls = (env: ReturnType<typeof setup>) =>
     env.supertextRequests.filter((call) => call.includes('/translate/')).map((call) => call.replace(/\/[0-9a-f]{8,}/, '/{id}'));
 
-  it('starts new accounts on the platform API: text requests with the workspace key, HTML segments with tag_handling', async () => {
+  it('starts new accounts on the Classic API; unticked, it uses the platform API: text requests with the workspace key, HTML segments with tag_handling', async () => {
     const env = setup();
     await env.connect();
-    expect((await env.store.getAccount(PORTAL_ID))!.classicApi).toBe(false);
+    expect((await env.store.getAccount(PORTAL_ID))!.classicApi).toBe(true);
     const settings = await (await env.request('/settings')).text();
-    expect(settings).toMatch(/<input type="checkbox" name="classicApi" value="1"\/?>Classic API/);
+    expect(settings).toMatch(/<input type="checkbox" name="classicApi" value="1" checked/);
     await env.saveSettings(V2_SETTINGS);
     env.supertextRequests.length = 0;
 
@@ -1121,7 +1121,7 @@ describe('Classic API and the platform API', () => {
     expect(env.supertext.texts.map((t) => [t.target, t.tagHandling])).toContainEqual(['de-CH', 'html']);
   });
 
-  it('keeps accounts from before the setting on the Classic API when they already had a key', async () => {
+  it('keeps accounts from before the setting on the Classic API', async () => {
     const env = setup({ SUPERTEXT_API_KEY_ACCOUNT: '' });
     await env.connect();
     const account = (await env.store.getAccount(PORTAL_ID))!;
@@ -1134,13 +1134,13 @@ describe('Classic API and the platform API', () => {
     expect(job.items[0]).toMatchObject({ state: 'created' });
     expect(translateCalls(env)[0]).toBe('POST supertext.test/v1/translate/ai/file');
 
-    // Without any key in use, an old account starts on the platform API.
+    // Also without any key in use: the Classic API is the default.
     const fresh = setup({ SUPERTEXT_API_KEY_ACCOUNT: '' });
     await fresh.connect();
     const old = (await fresh.store.getAccount(PORTAL_ID))!;
     delete old.classicApi;
     await fresh.store.saveAccount(old);
-    expect(await (await fresh.request('/settings')).text()).not.toMatch(/name="classicApi" value="1" checked/);
+    expect(await (await fresh.request('/settings')).text()).toMatch(/name="classicApi" value="1" checked/);
   });
 
   it('switches between the APIs with the checkbox, and uses the matching server key', async () => {

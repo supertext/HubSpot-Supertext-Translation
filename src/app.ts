@@ -338,8 +338,8 @@ export function createApp(deps: AppDeps) {
       const { tokens, installation } = await exchangeCode(oauth, code);
       const existing = await store.getAccount(installation.portalId);
       const account: Account = {
-        // New accounts start on the platform API (Classic API unchecked).
-        ...(existing ?? { ...defaultAccount(installation.portalId), classicApi: false }),
+        // New accounts start on the Classic API (the default until the platform API keeps links reliably).
+        ...(existing ?? { ...defaultAccount(installation.portalId), classicApi: true }),
         accountName: installation.hubDomain,
         scopes: installation.scopes,
         sessionEpoch: existing?.sessionEpoch || newSessionEpoch(),

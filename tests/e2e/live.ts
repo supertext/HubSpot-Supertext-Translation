@@ -14,8 +14,8 @@
  * (de-CH without "ß"), originals untouched. Translating again with "Update existing
  * versions" updates the same drafts in place. See "End-to-end tests" in docs/DEVELOPER.md.
  *
- *   SUPERTEXT_API_KEY_V2=… npx tsx tests/e2e/live.ts               (platform API, the default)
- *   E2E_API=v1 SUPERTEXT_API_KEY=… npx tsx tests/e2e/live.ts       (Classic API)
+ *   SUPERTEXT_API_KEY=… npx tsx tests/e2e/live.ts                  (Classic API, the default)
+ *   E2E_API=v2 SUPERTEXT_API_KEY_V2=… npx tsx tests/e2e/live.ts    (platform API)
  *
  * Which texts count is decided by the app's own extraction (src/hubspot/content.ts), so the
  * test follows its field rules; what the translation does with them is checked here.
@@ -35,10 +35,10 @@ import { createSupertextStandin } from '../standin/supertext.js';
 import { PORTAL_ID } from '../standin/seed.js';
 
 /**
- * Which Supertext API: E2E_API=v2 (the default, like a new installation: *Classic API* unchecked,
- * the platform API with SUPERTEXT_API_KEY_V2) or E2E_API=v1 (*Classic API* checked, SUPERTEXT_API_KEY).
+ * Which Supertext API: E2E_API=v1 (the default, like a new installation: *Classic API* checked,
+ * SUPERTEXT_API_KEY) or E2E_API=v2 (*Classic API* unchecked, the platform API with SUPERTEXT_API_KEY_V2).
  */
-const classic = process.env.E2E_API === 'v1';
+const classic = process.env.E2E_API !== 'v2';
 const keyName = classic ? 'SUPERTEXT_API_KEY' : 'SUPERTEXT_API_KEY_V2';
 const key = process.env.E2E_STANDIN === '1' ? (classic ? 'stand-in' : 'st_live_stand-in') : (process.env[keyName] ?? '');
 if (!key.trim()) {
@@ -146,8 +146,8 @@ await page.goto(`${appUrl}/?lang=en`);
 await Promise.all([page.waitForURL(`${appUrl}/settings`), page.click('text=Connect HubSpot')]);
 check('connected to HubSpot (stand-in OAuth)', page.url() === `${appUrl}/settings`, page.url());
 check('settings: no API key typed in (the server\'s is used)', (await page.locator('input[name="apiKey"]').inputValue()) === '');
-check('settings: a new installation has the Classic API unchecked', !(await page.isChecked('input[name="classicApi"]')));
-if (classic) await page.check('input[name="classicApi"]');
+check('settings: a new installation has the Classic API checked', await page.isChecked('input[name="classicApi"]'));
+if (!classic) await page.uncheck('input[name="classicApi"]');
 await page.selectOption('select[name="sourceLanguage"]', 'en');
 for (const [code, supertext] of Object.entries(TARGETS)) {
   await page.check(`#t-${code}`);

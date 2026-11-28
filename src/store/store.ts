@@ -22,8 +22,8 @@ export interface Account {
   apiKey: string;
   /**
    * *Classic API*: true = Supertext's API v1 (the key from supertext.com → Integrations → API),
-   * false = the platform API (API v2, a workspace key `st_live_…`). Unset for accounts from before
-   * the setting: see `usesClassicApi` in config.ts (checked when they already had a key).
+   * false = the platform API (API v2, a workspace key `st_live_…`). Unset (accounts from before
+   * the setting) = checked, see `usesClassicApi` in config.ts.
    */
   classicApi?: boolean;
   tone: Politeness;

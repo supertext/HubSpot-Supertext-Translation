@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Smoke test of the built app against the stand-in HubSpot and Supertext APIs
 # (CI runs it; locally: npm run build && bash scripts/smoke.sh).
-# Installs the app through OAuth, saves the settings, translates a website page (platform
-# API, v2) and a marketing email (Classic API, v1) from the app and checks the drafts in the stand-in.
+# Installs the app through OAuth, saves the settings, translates a website page (Classic
+# API, v1) and a marketing email (platform API, v2) from the app and checks the drafts in the stand-in.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
@@ -29,7 +29,7 @@ settings=$(curl -fs -c "$jar" -b "$jar" $app/settings)
 grep -q 'swiss-chocolate.example' <<< "$settings" || fail 'settings page after connecting'
 csrf=$(grep -o 'data-csrf="[^"]*"' <<< "$settings" | head -1 | sed -E 's/data-csrf="([^"]*)"/\1/')
 curl -fs -c "$jar" -b "$jar" -o /dev/null -X POST $app/settings \
-  --data-urlencode "csrf=$csrf" -d sourceLanguage=en -d target=de-ch -d target=fr-ch -d tone=default -d versionReports=1 || fail 'saving settings'
+  --data-urlencode "csrf=$csrf" -d classicApi=1 -d sourceLanguage=en -d target=de-ch -d target=fr-ch -d tone=default -d versionReports=1 || fail 'saving settings'
 curl -fs -o /dev/null $app/static/app.js || fail 'static files'
 
 page=$(curl -fs -c "$jar" -b "$jar" "$app/?kind=site-page")
@@ -46,11 +46,11 @@ run_job() { # kind itemId
   done
   grep -q 'Done: 2 created, 0 updated, 0 kept, 0 failed.' <<< "$status" || fail "$1 job: $status"
 }
-# New accounts use the platform API (API v2): the page goes through the v2 stand-in.
+# The Classic API (API v1, the default) for the page.
 run_job site-page 101
-# The Classic API (API v1) for the email.
+# The platform API (API v2, Classic API unticked) for the email.
 curl -fs -c "$jar" -b "$jar" -o /dev/null -X POST $app/settings \
-  --data-urlencode "csrf=$csrf" -d classicApi=1 -d sourceLanguage=en -d target=de-ch -d target=fr-ch -d tone=default -d versionReports=1 || fail 'saving the Classic API'
+  --data-urlencode "csrf=$csrf" -d sourceLanguage=en -d target=de-ch -d target=fr-ch -d tone=default -d versionReports=1 || fail 'saving the platform API'
 run_job email 401
 
 # Look at the drafts in the stand-in with a token of our own.
