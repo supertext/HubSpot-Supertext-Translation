@@ -6,7 +6,7 @@ import { SESSION_COOKIE, Sessions } from '../src/auth/session.js';
 import { REVIEW_URL } from '../src/config.js';
 import { checkInstalls, DELETE_AFTER_DAYS } from '../src/hubspot/installs.js';
 import { TokenManager } from '../src/hubspot/tokens.js';
-import { PORTAL_ID, setup, STANDARD_SETTINGS } from './helpers.js';
+import { PORTAL_ID, setup, STANDARD_SETTINGS, V2_SETTINGS } from './helpers.js';
 import { KB_URL, SITE_URL } from './standin/hubspot.js';
 
 /** The language version of `sourceId` in `language`, as the stand-in has it now. */
@@ -760,6 +760,7 @@ describe('languages', () => {
     const env = setup();
     await env.connect();
     await env.saveSettings([
+      ['classicApi', '1'],
       ['sourceLanguage', 'en'],
       ['target', 'fr-be'],
       ['target', 'it'],
@@ -1093,5 +1094,108 @@ describe('Commando Center', () => {
     expect(job.items.length).toBe(1);
     // The version made before translating was removed again (archived, as HubSpot does).
     expect(version(env, 'site-page', '101', 'de-ch')?.archived).toBe(true);
+  });
+});
+
+describe('Classic API and the platform API', () => {
+  const translateCalls = (env: ReturnType<typeof setup>) =>
+    env.supertextRequests.filter((call) => call.includes('/translate/')).map((call) => call.replace(/\/[0-9a-f]{8,}/, '/{id}'));
+
+  it('starts new accounts on the platform API: text requests with the workspace key, HTML segments with tag_handling', async () => {
+    const env = setup();
+    await env.connect();
+    expect((await env.store.getAccount(PORTAL_ID))!.classicApi).toBe(false);
+    const settings = await (await env.request('/settings')).text();
+    expect(settings).toMatch(/<input type="checkbox" name="classicApi" value="1"\/?>Classic API/);
+    await env.saveSettings(V2_SETTINGS);
+    env.supertextRequests.length = 0;
+
+    const { job } = await env.translate('site-page', '101', ['de-ch', 'fr-ch']);
+    expect(job.items.map((item) => item.state)).toEqual(['created', 'created']);
+    const german = version(env, 'site-page', '101', 'de-ch')!;
+    expect(german.name).toBe('Über uns');
+    expect(german.htmlTitle).toBe('Über Swiss Chocolate Co.');
+    // Only the platform API: no v1 documents, every text in text requests.
+    expect(translateCalls(env).every((call) => call === 'POST supertext-v2.test/v1/translate/ai/text')).toBe(true);
+    expect(env.supertext.documents).toEqual([]);
+    expect(env.supertext.texts.map((t) => [t.target, t.tagHandling])).toContainEqual(['de-CH', 'html']);
+  });
+
+  it('keeps accounts from before the setting on the Classic API when they already had a key', async () => {
+    const env = setup({ SUPERTEXT_API_KEY_ACCOUNT: '' });
+    await env.connect();
+    const account = (await env.store.getAccount(PORTAL_ID))!;
+    delete account.classicApi;
+    await env.store.saveAccount({ ...account, apiKey: 'old-v1-key', targets: ['de-ch'], sourceLanguage: 'en' });
+    const settings = await (await env.request('/settings')).text();
+    expect(settings).toMatch(/name="classicApi" value="1" checked/);
+    env.supertextRequests.length = 0;
+    const { job } = await env.translate('site-page', '101', ['de-ch']);
+    expect(job.items[0]).toMatchObject({ state: 'created' });
+    expect(translateCalls(env)[0]).toBe('POST supertext.test/v1/translate/ai/file');
+
+    // Without any key in use, an old account starts on the platform API.
+    const fresh = setup({ SUPERTEXT_API_KEY_ACCOUNT: '' });
+    await fresh.connect();
+    const old = (await fresh.store.getAccount(PORTAL_ID))!;
+    delete old.classicApi;
+    await fresh.store.saveAccount(old);
+    expect(await (await fresh.request('/settings')).text()).not.toMatch(/name="classicApi" value="1" checked/);
+  });
+
+  it('switches between the APIs with the checkbox, and uses the matching server key', async () => {
+    const env = setup();
+    await env.connect();
+    await env.saveSettings(STANDARD_SETTINGS);
+    expect((await env.store.getAccount(PORTAL_ID))!.classicApi).toBe(true);
+    await env.saveSettings(V2_SETTINGS);
+    expect((await env.store.getAccount(PORTAL_ID))!.classicApi).toBe(false);
+    const lastAuth: string[] = [];
+    const handleV2 = env.supertext.handleV2;
+    env.supertext.handleV2 = async (request) => {
+      lastAuth.push(request.headers.get('authorization') ?? '');
+      return handleV2(request);
+    };
+    await env.translate('site-page', '101', ['de-ch']);
+    expect(lastAuth.at(-1)).toBe('Bearer st_live_server-key');
+  });
+
+  it('translates review languages directly on the platform API, and says so', async () => {
+    const env = setup({ SUPERTEXT_REVIEW_URL: 'https://review.test/v1/' });
+    await env.connect();
+    await env.saveSettings([...V2_SETTINGS, ['review', 'de-ch']]);
+    const html = await (await env.request('/settings')).text();
+    expect(html).toContain('Translation review currently works with the Classic API only.');
+    env.supertextRequests.length = 0;
+    const { job } = await env.translate('site-page', '101', ['de-ch']);
+    expect(job.items[0]).toMatchObject({ state: 'created' });
+    expect(env.supertextRequests.some((call) => call.includes('review.test'))).toBe(false);
+  });
+
+  it('shows what to do when the credit is used up', async () => {
+    const env = setup({ SUPERTEXT_API_KEY_V2: 'no-credit' });
+    await env.connect();
+    await env.saveSettings(V2_SETTINGS);
+    const { job } = await env.translate('site-page', '101', ['de-ch']);
+    expect(job.items[0]).toMatchObject({ state: 'failed', error: { code: 'insufficientCredit' } });
+  });
+
+  it('checks a typed key against the API the checkbox chooses, before saving', async () => {
+    const env = setup();
+    await env.connect();
+    await env.saveSettings(STANDARD_SETTINGS);
+    const seen: string[] = [];
+    const handleV2 = env.supertext.handleV2;
+    env.supertext.handleV2 = async (request) => {
+      seen.push(`${request.method} ${new URL(request.url).pathname}`);
+      return handleV2(request);
+    };
+    const ok = (await (await env.api('POST', '/api/test', { apiKey: 'st_live_typed', classicApi: false })).json()) as { ok: boolean };
+    expect(ok.ok).toBe(true);
+    expect(seen).toEqual(['GET /v1/account']);
+    const bad = (await (await env.api('POST', '/api/test', { apiKey: 'invalid', classicApi: false })).json()) as { ok: boolean };
+    expect(bad.ok).toBe(false);
+    // Nothing was saved: the account is still on the Classic API.
+    expect((await env.store.getAccount(PORTAL_ID))!.classicApi).toBe(true);
   });
 });

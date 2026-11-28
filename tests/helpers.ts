@@ -19,7 +19,10 @@ export function setup(env: Record<string, string> = {}) {
     const url = new URL(request.url);
     const host = url.host;
     if (host === 'hubspot.test') return hubspot.handle(request);
-    if (host === 'supertext.test' || host === 'review.test') supertextRequests.push(`${request.method} ${host}${url.pathname}`);
+    if (host === 'supertext.test' || host === 'review.test' || host === 'supertext-v2.test') {
+      supertextRequests.push(`${request.method} ${host}${url.pathname}`);
+    }
+    if (host === 'supertext-v2.test') return supertext.handleV2(request);
     if (host === 'supertext.test' || host === 'review.test' || host === 'center.test') return supertext.handle(request);
     throw new Error(`Unexpected request to ${request.url}`);
   }) as typeof fetch;
@@ -32,6 +35,9 @@ export function setup(env: Record<string, string> = {}) {
     SESSION_SECRET: 'session-secret',
     SUPERTEXT_API_ENDPOINT: 'https://supertext.test/v1/',
     SUPERTEXT_API_KEY: 'server-key',
+    // The platform API (Classic API unchecked): the stand-in's v2 side.
+    SUPERTEXT_API_V2_ENDPOINT: 'https://supertext-v2.test/v1/',
+    SUPERTEXT_API_KEY_V2: 'st_live_server-key',
     // The server's key is for the stand-in's account only.
     SUPERTEXT_API_KEY_ACCOUNT: PORTAL_ID,
     // Version reports go to the stand-in (supertext.reports), never to the live Commando Center.
@@ -123,7 +129,9 @@ export function setup(env: Record<string, string> = {}) {
 const PORTAL = '48210377';
 
 /** The usual settings: German and French for Switzerland (HubSpot codes that are Supertext codes as they are: no mapping). */
+/** The usual settings; the Classic API (v1), which most tests check in detail. V2_SETTINGS: the platform API. */
 export const STANDARD_SETTINGS: [string, string][] = [
+  ['classicApi', '1'],
   ['sourceLanguage', 'en'],
   ['target', 'de-ch'],
   ['target', 'fr-ch'],
@@ -132,3 +140,5 @@ export const STANDARD_SETTINGS: [string, string][] = [
   ['translateLinks', '1'],
   ['versionReports', '1'],
 ];
+
+export const V2_SETTINGS: [string, string][] = STANDARD_SETTINGS.filter(([name]) => name !== 'classicApi');

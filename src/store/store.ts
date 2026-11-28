@@ -20,6 +20,12 @@ export interface Account {
   scopes: string[];
   /** The account's own Supertext API key ('' = the server's, if SUPERTEXT_API_KEY_ACCOUNT is this account). */
   apiKey: string;
+  /**
+   * *Classic API*: true = Supertext's API v1 (the key from supertext.com → Integrations → API),
+   * false = the platform API (API v2, a workspace key `st_live_…`). Unset for accounts from before
+   * the setting: see `usesClassicApi` in config.ts (checked when they already had a key).
+   */
+  classicApi?: boolean;
   tone: Politeness;
   /** HubSpot code of the content's language, used where an item has none set ("en"); '' = let Supertext detect it. */
   sourceLanguage: string;

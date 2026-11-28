@@ -137,6 +137,9 @@ export const de: Messages = {
   'settings.invalidCodes':
     'Gespeichert, ausser diesen Codes, die keine Supertext-Codes sind (wählen Sie einen aus der Liste, zum Beispiel de-CH oder es): {codes}.',
   'settings.apiKey.heading': 'Supertext-API-Schlüssel',
+  'settings.apiKey.classic': 'Klassische API',
+  'settings.apiKey.classicHint':
+    'Aktiviert: die klassische API von Supertext, mit einem API-Schlüssel von supertext.com → Integrations → API. Deaktiviert: die neue Plattform-API von Supertext, mit einem Workspace-Schlüssel (er beginnt mit st_live_).',
   'settings.apiKey.label': 'API-Schlüssel',
   'settings.apiKey.placeholder': 'Fügen Sie Ihren Supertext-API-Schlüssel ein',
   'settings.apiKey.placeholderSaved':
@@ -157,6 +160,8 @@ export const de: Messages = {
   'settings.languages.codeHint':
     'Wählen Sie für jede Sprache, in welche Sprache Supertext übersetzt, zum Beispiel Deutsch (Schweiz) (de-CH) für Deutsch. Die Varianten derselben Sprache stehen zuoberst. Vorausgewählt ist jeweils ein Vorschlag: derselbe Code, wo der HubSpot-Code bereits ein Supertext-Code ist (de-ch, es, nl), sonst die übliche Variante (Deutsch → de-DE, Englisch → en-US, Chinesisch (China) → zh-Hans, Spanisch (Mexiko) → es). Eine Sprache ohne Vorschlag zeigt — auswählen — und wird erst übersetzt, wenn Sie ihren Code wählen.',
   'settings.languages.review': 'Übersetzungsprüfung',
+  'settings.languages.reviewClassicOnly':
+    'Die Übersetzungsprüfung funktioniert zurzeit nur mit der klassischen API. Mit der Plattform-API übersetzt Supertext diese Sprachen direkt.',
   'settings.languages.reviewHint':
     'Übersetzungsprüfung: Übersetzungen in eine hier angekreuzte Sprache laufen über den Prüfdienst von Supertext, damit Prüferinnen und Prüfer sie mit der Erweiterung Supertext Localization Review direkt auf der Website kontrollieren und korrigieren können. Ihre Korrekturen werden beim nächsten Übersetzen des Inhalts in diese Sprache übernommen.',
   'settings.languages.suggested': 'Vorgeschlagen',
@@ -223,6 +228,8 @@ export const de: Messages = {
     'Kein Supertext-API-Schlüssel eingerichtet. Fügen Sie ihn unter Einstellungen hinzu. Noch kein Supertext-Konto? Erstellen Sie eines auf https://www.supertext.com/person/en/account/signin. Generieren Sie Ihren API-Schlüssel unter https://www.supertext.com/en/integrations/api (erfordert die Admin-Rolle).',
   'error.noFileId': 'Supertext hat keine Datei-ID zurückgegeben.',
   'error.translationFailed': 'Supertext konnte das Dokument nicht übersetzen.',
+  'error.insufficientCredit': 'Ihr Supertext-Guthaben ist aufgebraucht. Laden Sie Ihr Supertext-Konto auf supertext.com auf und übersetzen Sie dann erneut.',
+  'error.invalidRequest': 'Supertext hat die Anfrage abgelehnt. Prüfen Sie die Supertext-Codes unter Einstellungen → Sprachen und die Anrede unter Einstellungen → Übersetzung.',
   'error.limitExceeded': 'Ihr Supertext-Übersetzungslimit ist überschritten.',
   'error.fileDeleted': 'Die Supertext-Datei wurde gelöscht, bevor sie heruntergeladen werden konnte.',
   'error.timeout': 'Zeitüberschreitung beim Warten auf die Supertext-Übersetzung.',

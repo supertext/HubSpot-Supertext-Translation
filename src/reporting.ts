@@ -22,7 +22,8 @@ import {
 } from 'supertext-plugin-health';
 import { SDK_VERSION } from 'supertext-sdk';
 import { apiKeyFingerprint, SupertextClient as SdkClient, type ApiKeyCheck, type SupertextClientOptions } from 'supertext-sdk/v1';
-import { serverApiKey, type Config } from './config.js';
+import { apiKeyFingerprint as apiKeyFingerprintV2, SupertextClient as SdkClientV2 } from 'supertext-sdk/v2';
+import { serverApiKey, usesClassicApi, type Config } from './config.js';
 import type { Account, Store } from './store/store.js';
 import { USER_AGENT } from './supertext/client.js';
 import { VERSION } from './version.js';
@@ -76,8 +77,8 @@ export class Reporting {
   }
 
   /** The key the account's translations use. */
-  apiKey(account: Pick<Account, 'apiKey' | 'accountId'>): string {
-    return account.apiKey || serverApiKey(this.deps.config, account.accountId);
+  apiKey(account: Pick<Account, 'apiKey' | 'accountId' | 'classicApi'>): string {
+    return account.apiKey || serverApiKey(this.deps.config, account.accountId, usesClassicApi(this.deps.config, account));
   }
 
   reporter(account: Account, languages?: LanguageMapping[]): InstallationReporter {
@@ -90,7 +91,7 @@ export class Reporting {
       system: { name: 'HubSpot', version: null },
       sdkVersion: SDK_VERSION,
       callbackUrl: null,
-      keyChecker: this.keyChecker(),
+      keyChecker: this.keyChecker(usesClassicApi(config, account)),
       ...(languages ? { languages: () => languages } : {}),
       ...(config.reportUrl ? { reportUrl: config.reportUrl } : {}),
       ...(this.deps.fetch ? { fetch: this.deps.fetch as FetchLike } : {}),
@@ -98,15 +99,22 @@ export class Reporting {
     });
   }
 
-  /** The SDK's key check (`GET features`) against the configured endpoint, with the app's User-Agent. */
-  keyChecker(): KeyChecker {
+  /**
+   * The SDK's key check against the configured endpoint, with the app's User-Agent: Classic API
+   * `GET features` (v1), else the platform API's `GET account` (v2).
+   */
+  keyChecker(classic: boolean): KeyChecker {
     const { config } = this.deps;
     const options: SupertextClientOptions = {
-      baseUrl: config.supertextEndpoint || undefined,
       userAgent: USER_AGENT,
       ...(this.deps.fetch ? { fetch: this.deps.fetch as SupertextClientOptions['fetch'] } : {}),
     };
-    return { check: (key) => new SdkClient(key, options).checkApiKey(), fingerprint: apiKeyFingerprint };
+    if (classic) {
+      const v1 = { ...options, baseUrl: config.supertextEndpoint || undefined };
+      return { check: (key) => new SdkClient(key, v1).checkApiKey(), fingerprint: apiKeyFingerprint };
+    }
+    const v2 = { ...options, baseUrl: config.supertextEndpointV2 || undefined };
+    return { check: (key) => new SdkClientV2(key, v2).checkApiKey(), fingerprint: apiKeyFingerprintV2 };
   }
 
   /**

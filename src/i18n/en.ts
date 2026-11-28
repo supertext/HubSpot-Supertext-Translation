@@ -143,6 +143,9 @@ export const en = {
   'settings.invalidCodes':
     "Saved, except these codes, which aren't Supertext codes (pick one from the list, for example de-CH or es): {codes}.",
   'settings.apiKey.heading': 'Supertext API key',
+  'settings.apiKey.classic': 'Classic API',
+  'settings.apiKey.classicHint':
+    'Checked: Supertext\'s classic API, with an API key from supertext.com → Integrations → API. Unchecked: Supertext\'s new platform API, with a workspace key (it starts with st_live_).',
   'settings.apiKey.label': 'API key',
   'settings.apiKey.placeholder': 'Paste your Supertext API key',
   'settings.apiKey.placeholderSaved': 'A key is saved (stored encrypted). Enter a new one to replace it.',
@@ -162,6 +165,8 @@ export const en = {
   'settings.languages.codeHint':
     'Choose the language Supertext translates into for each language, for example German (Switzerland) (de-CH) for German. Variants of the same language come first. Each language starts with its suggestion: the same code where HubSpot\'s code is already a Supertext code (de-ch, es, nl), else the usual variant (German → de-DE, English → en-US, Chinese (China) → zh-Hans, Spanish (Mexico) → es). A language without a suggestion shows — choose — and isn\'t translated until you pick its code.',
   'settings.languages.review': 'Translation review',
+  'settings.languages.reviewClassicOnly':
+    'Translation review currently works with the Classic API only. With the platform API, these languages are translated directly by Supertext.',
   'settings.languages.reviewHint':
     "Translation review: translations into a language ticked here go through Supertext's review service, so reviewers can check and correct them on the website with the Supertext Localization Review extension. Their corrections are used the next time the item is translated into that language.",
   'settings.languages.suggested': 'Suggested',
@@ -229,6 +234,8 @@ export const en = {
     'No Supertext API key configured. Add it under Settings. No Supertext account yet? Create one at https://www.supertext.com/person/en/account/signin. Generate your API key at https://www.supertext.com/en/integrations/api (requires the Admin role).',
   'error.noFileId': 'Supertext did not return a file id.',
   'error.translationFailed': 'Supertext failed to translate the document.',
+  'error.insufficientCredit': 'Your Supertext credit is used up. Top up your Supertext account at supertext.com, then translate again.',
+  'error.invalidRequest': 'Supertext refused the request. Check the Supertext codes under Settings → Languages and the form of address under Settings → Translation.',
   'error.limitExceeded': 'Your Supertext translation limit is exceeded.',
   'error.fileDeleted': 'The Supertext file was deleted before it could be downloaded.',
   'error.timeout': 'Timed out waiting for the Supertext translation.',

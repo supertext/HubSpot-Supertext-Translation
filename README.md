@@ -18,7 +18,7 @@ Translate your HubSpot content with [Supertext](https://www.supertext.com) AI: w
 - **Translation files:** *Export for translation* as XLIFF 1.2 (for translation tools) or HTML, and *Import translation* of the translated file, with a summary of what was imported.
 - The app's pages are in English, German, French and Italian.
 
-**Needs:** a HubSpot account with Content Hub or Marketing Hub (Professional or Enterprise for multi-language content) and a Supertext account with an API key. No Supertext account yet? [Create one at supertext.com](https://www.supertext.com/person/en/account/signin). Generate your API key at [supertext.com → Integrations → API](https://www.supertext.com/en/integrations/api) (requires the Admin role).
+**Needs:** a HubSpot account with Content Hub or Marketing Hub (Professional or Enterprise for multi-language content) and a Supertext account with an API key (a workspace key for Supertext's platform API; tick *Classic API* in the settings for a key of the classic API). No Supertext account yet? [Create one at supertext.com](https://www.supertext.com/person/en/account/signin). Generate your API key at [supertext.com → Integrations → API](https://www.supertext.com/en/integrations/api) (requires the Admin role).
 
 ## Export for translation and import (XLIFF and HTML)
 

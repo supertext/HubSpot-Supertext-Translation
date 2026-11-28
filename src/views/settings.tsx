@@ -59,8 +59,10 @@ function sourceOk(account: Account): boolean {
 export interface SettingsPageProps {
   ctx: PageContext;
   account: Account;
-  /** The server's key applies to this account (SUPERTEXT_API_KEY with SUPERTEXT_API_KEY_ACCOUNT). */
+  /** The server's key applies to this account (SUPERTEXT_API_KEY or SUPERTEXT_API_KEY_V2 with SUPERTEXT_API_KEY_ACCOUNT). */
   serverKey: boolean;
+  /** *Classic API* (API v1) for this account; see usesClassicApi in config.ts. */
+  classicApi: boolean;
   /** Version reports are on for this account (the setting and SUPERTEXT_VERSION_REPORTS). */
   reportsEnabled: boolean;
   /** SUPERTEXT_VERSION_REPORTS decides, so the checkbox can't be changed. */
@@ -124,6 +126,11 @@ export function SettingsPage(props: SettingsPageProps) {
               placeholder={account.apiKey ? t.t('settings.apiKey.placeholderSaved') : t.t('settings.apiKey.placeholder')}
             />
           </label>
+          <label class="inline">
+            <input type="checkbox" name="classicApi" value="1" checked={props.classicApi} />
+            {t.t('settings.apiKey.classic')}
+          </label>
+          <p class="help">{t.t('settings.apiKey.classicHint')}</p>
           <ApiKeyHelp t={t} />
           {!account.apiKey && props.serverKey && <p class="muted">{t.t('settings.apiKey.server')}</p>}
           {account.apiKey && (
@@ -243,6 +250,7 @@ export function SettingsPage(props: SettingsPageProps) {
             </tbody>
           </table>
           {props.review && <p class="help">{t.t('settings.languages.reviewHint')}</p>}
+          {props.review && !props.classicApi && <p class="help">{t.t('settings.languages.reviewClassicOnly')}</p>}
           <p class="help">{t.t('settings.languages.blogHint')}</p>
         </section>
 

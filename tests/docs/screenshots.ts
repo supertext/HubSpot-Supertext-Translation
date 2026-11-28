@@ -1,7 +1,8 @@
 /**
  * Screenshots of the app's pages for the guides (docs/images), taken with
- * Playwright against the stand-in HubSpot API and the real Supertext API when
- * SUPERTEXT_API_KEY is set (CI's secret), so the guides show real translations.
+ * Playwright against the stand-in HubSpot API and the real Supertext platform API
+ * (API v2, *Classic API* unchecked as in a new installation) when SUPERTEXT_API_KEY_V2
+ * is set (CI's secret), so the guides show real translations.
  * Without a key the Supertext stand-in translates (the sample account's texts
  * from tests/standin/samples.json). Version reports always go to the stand-in.
  *
@@ -38,12 +39,13 @@ async function main() {
   const supertext = createSupertextStandin();
   const hubspotUrl = await listen((request) => hubspot.handle(request));
   const supertextUrl = await listen((request) => supertext.handle(request));
+  const supertextV2Url = await listen((request) => supertext.handleV2(request));
   // The review service for languages with Translation review on: the same stand-in, never the live one.
   const reviewUrl = await listen((request) => supertext.handle(request));
-  // CI: the real Supertext API with the secret (typed into the key field below, a password field
-  // that never shows it). The review service is pointed at the API itself, so Translation review
-  // languages are translated for real too, without involving the review service.
-  const liveKey = process.env.SUPERTEXT_API_KEY?.trim() ?? '';
+  // CI: the real platform API with the secret (typed into the key field below, a password field
+  // that never shows it). Translation review needs the Classic API, so with the platform API those
+  // languages are translated directly; the review service is never involved.
+  const liveKey = process.env.SUPERTEXT_API_KEY_V2?.trim() ?? '';
   const port = 8790;
   const appUrl = `http://127.0.0.1:${port}`;
   const app = createApp({
@@ -53,7 +55,9 @@ async function main() {
       HUBSPOT_CLIENT_SECRET: 'screenshots-secret',
       HUBSPOT_APP_BASE: hubspotUrl,
       HUBSPOT_API_BASE: hubspotUrl,
-      ...(liveKey ? { SUPERTEXT_REVIEW_URL: LIVE_BASE_URL } : { SUPERTEXT_API_ENDPOINT: `${supertextUrl}/v1/`, SUPERTEXT_REVIEW_URL: `${reviewUrl}/v1/` }),
+      ...(liveKey
+        ? { SUPERTEXT_REVIEW_URL: LIVE_BASE_URL }
+        : { SUPERTEXT_API_ENDPOINT: `${supertextUrl}/v1/`, SUPERTEXT_API_V2_ENDPOINT: `${supertextV2Url}/v1/`, SUPERTEXT_REVIEW_URL: `${reviewUrl}/v1/` }),
       // Version reports go to the stand-in, never to the live Commando Center.
       SUPERTEXT_REPORT_URL: `${supertextUrl}/report`,
     }),
@@ -76,7 +80,7 @@ async function main() {
   await page.waitForURL(`${appUrl}/settings`);
 
   // Settings: key, languages (each dropdown preselects its suggestion; German is set to de-DE explicitly), and a connection test.
-  await page.fill('input[name="apiKey"]', liveKey || 'Supertext-Auth-Key 0123456789abcdef');
+  await page.fill('input[name="apiKey"]', liveKey || 'st_live_0123456789abcdef');
   await page.selectOption('select[name="sourceLanguage"]', 'en');
   for (const code of ['de-ch', 'fr-ch', 'it-ch', 'de']) await page.check(`#t-${code}`);
   // Translation review on for Swiss German.

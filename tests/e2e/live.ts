@@ -1,8 +1,8 @@
 /**
  * End-to-end test against the REAL Supertext API. There is no HubSpot account in CI, so the
  * app talks to the stand-in HubSpot (tests/standin/hubspot.ts with the sample account of
- * seed.ts, in this process) and to the real Supertext API (SUPERTEXT_API_KEY on the app,
- * never typed into the page). Version reports are off.
+ * seed.ts, in this process) and to the real Supertext API (SUPERTEXT_API_KEY_V2, or with
+ * E2E_API=v1 SUPERTEXT_API_KEY, on the app, never typed into the page). Version reports are off.
  *
  * Through the app's own pages, like an editor: connect HubSpot (the stand-in's OAuth),
  * choose English → Swiss German, French and Italian (de-CH, fr-CH, it-CH) in the settings,
@@ -14,7 +14,8 @@
  * (de-CH without "ß"), originals untouched. Translating again with "Update existing
  * versions" updates the same drafts in place. See "End-to-end tests" in docs/DEVELOPER.md.
  *
- *   SUPERTEXT_API_KEY=… npx tsx tests/e2e/live.ts
+ *   SUPERTEXT_API_KEY_V2=… npx tsx tests/e2e/live.ts               (platform API, the default)
+ *   E2E_API=v1 SUPERTEXT_API_KEY=… npx tsx tests/e2e/live.ts       (Classic API)
  *
  * Which texts count is decided by the app's own extraction (src/hubspot/content.ts), so the
  * test follows its field rules; what the translation does with them is checked here.
@@ -33,11 +34,18 @@ import { createHubSpotStandin, KB_URL, SITE_URL } from '../standin/hubspot.js';
 import { createSupertextStandin } from '../standin/supertext.js';
 import { PORTAL_ID } from '../standin/seed.js';
 
-const key = process.env.E2E_STANDIN === '1' ? 'stand-in' : (process.env.SUPERTEXT_API_KEY ?? '');
+/**
+ * Which Supertext API: E2E_API=v2 (the default, like a new installation: *Classic API* unchecked,
+ * the platform API with SUPERTEXT_API_KEY_V2) or E2E_API=v1 (*Classic API* checked, SUPERTEXT_API_KEY).
+ */
+const classic = process.env.E2E_API === 'v1';
+const keyName = classic ? 'SUPERTEXT_API_KEY' : 'SUPERTEXT_API_KEY_V2';
+const key = process.env.E2E_STANDIN === '1' ? (classic ? 'stand-in' : 'st_live_stand-in') : (process.env[keyName] ?? '');
 if (!key.trim()) {
-  console.log('::error::SUPERTEXT_API_KEY is not set');
+  console.log(`::error::${keyName} is not set`);
   process.exit(1);
 }
+console.log(`note API: ${classic ? 'Classic API (v1)' : 'platform API (v2)'}`);
 const artifacts = new URL('./artifacts/', import.meta.url).pathname;
 mkdirSync(artifacts, { recursive: true });
 
@@ -103,7 +111,7 @@ const listen = (fetch: (request: Request) => Response | Promise<Response>, port 
 const hubspot = createHubSpotStandin();
 const reports = createSupertextStandin();
 const hubspotUrl = await listen((request) => hubspot.handle(request));
-const reportsUrl = await listen((request) => reports.handle(request));
+const reportsUrl = await listen((request) => (new URL(request.url).pathname.startsWith('/v2/') ? reports.handleV2(new Request(request.url.replace('/v2/', '/v1/'), request)) : reports.handle(request)));
 const sources = new Map(ITEMS.map(({ kind, id }) => [id, structuredClone(hubspot.draft(id)!)]));
 for (const { kind, id } of ITEMS) check(`sample ${kind} ${id} exists`, Boolean(sources.get(id)) && texts(kind, sources.get(id)!).size > 0);
 
@@ -116,13 +124,13 @@ const app = createApp({
     HUBSPOT_CLIENT_SECRET: 'e2e-secret',
     HUBSPOT_APP_BASE: hubspotUrl,
     HUBSPOT_API_BASE: hubspotUrl,
-    SUPERTEXT_API_KEY: key,
+    [keyName]: key,
     SUPERTEXT_API_KEY_ACCOUNT: PORTAL_ID,
     // The live API (SUPERTEXT_API_ENDPOINT unset). Reports off, and if anything reported, the stand-in gets it.
     SUPERTEXT_VERSION_REPORTS: '0',
     SUPERTEXT_REPORT_URL: `${reportsUrl}/report`,
     // Only to try changes to this test without a key: E2E_STANDIN=1 translates with the stand-in.
-    ...(process.env.E2E_STANDIN === '1' ? { SUPERTEXT_API_ENDPOINT: `${reportsUrl}/v1/` } : {}),
+    ...(process.env.E2E_STANDIN === '1' ? { SUPERTEXT_API_ENDPOINT: `${reportsUrl}/v1/`, SUPERTEXT_API_V2_ENDPOINT: `${reportsUrl}/v2/` } : {}),
   }),
   store: new MemoryStore(),
 });
@@ -138,6 +146,8 @@ await page.goto(`${appUrl}/?lang=en`);
 await Promise.all([page.waitForURL(`${appUrl}/settings`), page.click('text=Connect HubSpot')]);
 check('connected to HubSpot (stand-in OAuth)', page.url() === `${appUrl}/settings`, page.url());
 check('settings: no API key typed in (the server\'s is used)', (await page.locator('input[name="apiKey"]').inputValue()) === '');
+check('settings: a new installation has the Classic API unchecked', !(await page.isChecked('input[name="classicApi"]')));
+if (classic) await page.check('input[name="classicApi"]');
 await page.selectOption('select[name="sourceLanguage"]', 'en');
 for (const [code, supertext] of Object.entries(TARGETS)) {
   await page.check(`#t-${code}`);

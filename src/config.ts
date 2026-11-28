@@ -22,8 +22,13 @@ export interface Config {
    * used for no account. Every other account enters its own key. See serverApiKey().
    */
   supertextApiKey: string;
+  /** SUPERTEXT_API_KEY_V2: the same for the platform API (a workspace key `st_live_…`), for the same account. */
+  supertextApiKeyV2: string;
   supertextApiKeyAccount: string;
+  /** SUPERTEXT_API_ENDPOINT: API v1 (Classic API) base URL; '' = the live API. */
   supertextEndpoint: string;
+  /** SUPERTEXT_API_V2_ENDPOINT: the platform API's base URL; '' = the live platform API. */
+  supertextEndpointV2: string;
   /**
    * SUPERTEXT_REVIEW_URL: the review service for languages with *Translation review* on
    * (default: Supertext's review service, REVIEW_URL; '' turns review off for every language).
@@ -68,8 +73,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     hubspotOptionalScopes: (env.HUBSPOT_OPTIONAL_SCOPES ?? DEFAULT_OPTIONAL_SCOPES).trim(),
     sessionSecret: env.SESSION_SECRET ?? '',
     supertextApiKey: env.SUPERTEXT_API_KEY ?? '',
+    supertextApiKeyV2: env.SUPERTEXT_API_KEY_V2 ?? '',
     supertextApiKeyAccount: (env.SUPERTEXT_API_KEY_ACCOUNT ?? '').trim(),
     supertextEndpoint: env.SUPERTEXT_API_ENDPOINT ?? '',
+    supertextEndpointV2: env.SUPERTEXT_API_V2_ENDPOINT ?? '',
     reviewUrl: (env.SUPERTEXT_REVIEW_URL ?? REVIEW_URL).trim(),
     databaseUrl: env.DATABASE_URL ?? '',
     encryptionKey: env.APP_ENCRYPTION_KEY ?? '',
@@ -80,13 +87,32 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 }
 
 /**
- * The server's Supertext API key for an account: SUPERTEXT_API_KEY, but only for the account
- * SUPERTEXT_API_KEY_ACCOUNT names ('' for every other account, and when that is not set), so the
- * key on the server can't be used by whoever installs the app.
+ * The server's Supertext API key for an account: SUPERTEXT_API_KEY (Classic API) or
+ * SUPERTEXT_API_KEY_V2 (platform API), but only for the account SUPERTEXT_API_KEY_ACCOUNT names
+ * ('' for every other account, and when that is not set), so the key on the server can't be used
+ * by whoever installs the app.
  */
-export function serverApiKey(config: Pick<Config, 'supertextApiKey' | 'supertextApiKeyAccount'>, accountId: string): string {
-  if (!config.supertextApiKey || !config.supertextApiKeyAccount) return '';
-  return config.supertextApiKeyAccount === accountId ? config.supertextApiKey : '';
+export function serverApiKey(
+  config: Pick<Config, 'supertextApiKey' | 'supertextApiKeyV2' | 'supertextApiKeyAccount'>,
+  accountId: string,
+  classic: boolean,
+): string {
+  const key = classic ? config.supertextApiKey : config.supertextApiKeyV2;
+  if (!key || !config.supertextApiKeyAccount) return '';
+  return config.supertextApiKeyAccount === accountId ? key : '';
+}
+
+/**
+ * *Classic API* for an account: its own choice (Settings → Supertext API key), else, for
+ * accounts from before the setting existed, checked when a key was already in use (their keys
+ * are API v1 keys), unchecked otherwise.
+ */
+export function usesClassicApi(
+  config: Pick<Config, 'supertextApiKey' | 'supertextApiKeyAccount'>,
+  account: { accountId: string; apiKey: string; classicApi?: boolean },
+): boolean {
+  if (account.classicApi !== undefined) return account.classicApi;
+  return Boolean(account.apiKey || (config.supertextApiKey && config.supertextApiKeyAccount === account.accountId));
 }
 
 /**

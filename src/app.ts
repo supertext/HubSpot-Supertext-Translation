@@ -4,7 +4,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { ApiKeyCheck } from 'supertext-sdk/v1';
 import { MAX_BODY_BYTES, RateLimiter } from './auth/limits.js';
 import { newSessionEpoch, SESSION_COOKIE, SESSION_DAYS, Sessions, STATE_COOKIE, type SessionUser } from './auth/session.js';
-import { serverApiKey, type Config } from './config.js';
+import { serverApiKey, usesClassicApi, type Config } from './config.js';
 import { authorizeUrl, exchangeCode, HubSpotClient, uninstallApp, type OAuthOptions } from './hubspot/client.js';
 import { getDraft, getItem, isKind, KINDS, MAX_LISTED, summary, type Kind } from './hubspot/content.js';
 import { TokenManager } from './hubspot/tokens.js';
@@ -71,8 +71,10 @@ export function services(deps: AppDeps) {
     new HubSpotClient({ apiBase: config.hubspotApiBase, tokens: tokens.source(account), fetch: deps.fetch });
   const supertext = (account: Account) =>
     new SupertextClient({
-      apiKey: account.apiKey || serverApiKey(config, account.accountId),
+      apiKey: account.apiKey || serverApiKey(config, account.accountId, usesClassicApi(config, account)),
+      classic: usesClassicApi(config, account),
       endpoint: config.supertextEndpoint || undefined,
+      endpointV2: config.supertextEndpointV2 || undefined,
       // Languages with Translation review on go through the review service (see SupertextClient.forReview).
       reviewEndpoint: config.reviewUrl,
       fetch: deps.fetch,
@@ -135,7 +137,7 @@ export function createApp(deps: AppDeps) {
   const { oauth, hubspot, jobDeps, reporting, catalog } = services(deps);
   /** Back-end requests that run the app's code: the reporter notices upgrades and changed keys (in the background). */
   const onRequest = (account: Account) => void reporting.inBackground(account, 'onRequest');
-  const hasKey = (account: Account) => Boolean(account.apiKey || serverApiKey(config, account.accountId));
+  const hasKey = (account: Account) => Boolean(account.apiKey || serverApiKey(config, account.accountId, usesClassicApi(config, account)));
   const secure = config.appUrl.startsWith('https://');
   // Over HTTPS the cookie names carry the browser-enforced prefixes (OWASP ASVS V3.3.1): __Host- (Secure,
   // Path=/, no Domain) for the session and language cookies, __Secure- for the OAuth state cookie (Path=/oauth).
@@ -336,7 +338,8 @@ export function createApp(deps: AppDeps) {
       const { tokens, installation } = await exchangeCode(oauth, code);
       const existing = await store.getAccount(installation.portalId);
       const account: Account = {
-        ...(existing ?? defaultAccount(installation.portalId)),
+        // New accounts start on the platform API (Classic API unchecked).
+        ...(existing ?? { ...defaultAccount(installation.portalId), classicApi: false }),
         accountName: installation.hubDomain,
         scopes: installation.scopes,
         sessionEpoch: existing?.sessionEpoch || newSessionEpoch(),
@@ -444,18 +447,30 @@ export function createApp(deps: AppDeps) {
     if (session instanceof Response) return session;
     const t = tr(c);
     if (!keyChecks.take(session.account.accountId)) return c.json({ ok: false, message: t.t('error.tooManyRequests') }, 429);
-    const body = (await c.req.json().catch(() => ({}))) as { apiKey?: string };
+    const body = (await c.req.json().catch(() => ({}))) as { apiKey?: string; classicApi?: boolean };
     const typed = body.apiKey?.trim() ?? '';
     const saved = reporting.apiKey(session.account);
+    const savedClassic = usesClassicApi(config, session.account);
+    // The checkbox as it is on the page (it may not be saved yet).
+    const classic = typeof body.classicApi === 'boolean' ? body.classicApi : savedClassic;
     let check: ApiKeyCheck | null;
-    if (!typed || typed === saved) {
+    if ((!typed || typed === saved) && classic === savedClassic) {
       // The saved key: the same check as after saving, stored and reported when its status changed.
       check = (await reporting.run(session.account, 'testConnection'))?.check ?? null;
     } else {
-      // A key typed but not saved yet: only checked, nothing stored or reported.
-      check = await new SupertextClient({ apiKey: typed, endpoint: config.supertextEndpoint || undefined, fetch: deps.fetch })
-        .checkApiKey()
-        .catch(() => null);
+      // A key typed (or the Classic API changed) but not saved yet: only checked, nothing stored or reported.
+      const key = typed || session.account.apiKey || serverApiKey(config, session.account.accountId, classic);
+      check = key
+        ? await new SupertextClient({
+            apiKey: key,
+            classic,
+            endpoint: config.supertextEndpoint || undefined,
+            endpointV2: config.supertextEndpointV2 || undefined,
+            fetch: deps.fetch,
+          })
+            .checkApiKey()
+            .catch(() => null)
+        : { status: 'missing', checkedAt: new Date().toISOString().slice(0, 19) + 'Z', httpStatus: null, errorCode: null, fingerprint: '' };
     }
     if (!check) return c.json({ ok: false, message: t.t('keyCheck.error', { status: '?' }) });
     return c.json({
@@ -762,7 +777,8 @@ export function createApp(deps: AppDeps) {
         SettingsPage({
           ctx: pageContext(t, 'settings', session),
           account: session.account,
-          serverKey: Boolean(serverApiKey(config, session.account.accountId)),
+          serverKey: Boolean(serverApiKey(config, session.account.accountId, usesClassicApi(config, session.account))),
+          classicApi: usesClassicApi(config, session.account),
           reportsEnabled: reporting.enabled(session.account),
           reportsFixed: reporting.fixedByEnvironment,
           saved: c.req.query('saved') === '1',
@@ -792,6 +808,7 @@ export function createApp(deps: AppDeps) {
     const account = { ...session.account };
 
     const apiKey = field('apiKey').trim();
+    account.classicApi = field('classicApi') === '1';
     if (field('removeKey') === '1') account.apiKey = '';
     if (apiKey) account.apiKey = apiKey;
     const tone = field('tone');

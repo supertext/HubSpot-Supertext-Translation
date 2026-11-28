@@ -7,7 +7,8 @@
   "types": "./index.d.ts",
   "exports": {
     ".": { "types": "./index.d.ts", "import": "./index.js" },
-    "./v1": { "types": "./v1/index.d.ts", "import": "./v1/index.js" }
+    "./v1": { "types": "./v1/index.d.ts", "import": "./v1/index.js" },
+    "./v2": { "types": "./v2/index.d.ts", "import": "./v2/index.js" }
   },
   "license": "MIT"
 }
