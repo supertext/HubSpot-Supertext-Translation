@@ -1023,7 +1023,9 @@ describe('people and sessions', () => {
     const account = await env.store.getAccount(PORTAL_ID);
     const sessions = new Sessions('session-secret');
     const old = sessions.create(PORTAL_ID, account!.sessionEpoch!, { userId: '501', user: 'editor@swiss-chocolate.example' }, now - 8 * 86_400_000);
-    env.restoreCookies({ ...cookie, [SESSION_COOKIE]: old });
+    // The session cookie's name as the app set it (with the __Host- prefix over HTTPS).
+    const name = Object.keys(cookie).find((k) => k.endsWith(SESSION_COOKIE))!;
+    env.restoreCookies({ ...cookie, [name]: old });
     expect((await env.request('/settings')).headers.get('location')).toBe('/');
   });
 });

@@ -128,17 +128,18 @@ describe('cookies', () => {
   it('sets and deletes every cookie with HttpOnly and SameSite', async () => {
     const env = setup();
     const lang = (await env.request('/?lang=de')).headers.get('set-cookie') ?? '';
-    expect(lang).toMatch(/st_locale=de/);
+    expect(lang).toMatch(/^__Host-st_locale=de/);
     expect(lang).toMatch(/HttpOnly/);
     expect(lang).toMatch(/SameSite=Lax/);
     const start = (await env.request('/oauth/start')).headers.get('set-cookie') ?? '';
-    expect(start).toMatch(/st_oauth_state=.*HttpOnly.*SameSite=Lax/);
+    expect(start).toMatch(/__Secure-st_oauth_state=.*HttpOnly.*SameSite=Lax/);
     const callback = await env.connect();
     const cleared = callback.headers.get('set-cookie') ?? '';
     expect(cleared).toMatch(/st_oauth_state=;.*HttpOnly/);
     const csrf = await env.csrf();
     const out = await env.request('/logout', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ csrf }).toString() });
-    expect(out.headers.get('set-cookie') ?? '').toMatch(/st_session=;.*HttpOnly.*SameSite=Lax/);
+    expect(out.headers.get('set-cookie') ?? '').toMatch(/__Host-st_session=;.*HttpOnly.*SameSite=Lax/);
+    expect(out.headers.get('clear-site-data')).toBe('"cache", "storage"');
   });
 });
 
