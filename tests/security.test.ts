@@ -119,3 +119,36 @@ describe('limits and headers', () => {
     expect(limiter.take('a')).toBe(true);
   });
 });
+
+describe('cookies', () => {
+  it('sets and deletes every cookie with HttpOnly and SameSite', async () => {
+    const env = setup();
+    const lang = (await env.request('/?lang=de')).headers.get('set-cookie') ?? '';
+    expect(lang).toMatch(/st_locale=de/);
+    expect(lang).toMatch(/HttpOnly/);
+    expect(lang).toMatch(/SameSite=Lax/);
+    const start = (await env.request('/oauth/start')).headers.get('set-cookie') ?? '';
+    expect(start).toMatch(/st_oauth_state=.*HttpOnly.*SameSite=Lax/);
+    const callback = await env.connect();
+    const cleared = callback.headers.get('set-cookie') ?? '';
+    expect(cleared).toMatch(/st_oauth_state=;.*HttpOnly/);
+    const csrf = await env.csrf();
+    const out = await env.request('/logout', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ csrf }).toString() });
+    expect(out.headers.get('set-cookie') ?? '').toMatch(/st_session=;.*HttpOnly.*SameSite=Lax/);
+  });
+});
+
+describe('stored secrets: authentication tag', () => {
+  it('refuses a value whose tag was shortened', () => {
+    const original = console.error;
+    console.error = () => undefined;
+    try {
+      const secrets = new Secrets('key');
+      const parts = secrets.encrypt('token').split(':');
+      parts[3] = Buffer.from(parts[3], 'base64').subarray(0, 4).toString('base64');
+      expect(secrets.decrypt(parts.join(':'))).toBe('');
+    } finally {
+      console.error = original;
+    }
+  });
+});

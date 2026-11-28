@@ -118,6 +118,11 @@ export function createApp(deps: AppDeps) {
   const hasKey = (account: Account) => Boolean(account.apiKey || serverApiKey(config, account.accountId));
   const secure = config.appUrl.startsWith('https://');
   const configured = Boolean(config.hubspotClientId && config.hubspotClientSecret);
+  /** The session cookie's flags, also when it is deleted (Log out, Disconnect, an ended session). */
+  const sessionCookieOptions = { path: '/', httpOnly: true, sameSite: 'Lax', secure } as const;
+  /** The OAuth state (only for /oauth) and the interface language: the page's script reads neither. */
+  const stateCookieOptions = { path: '/oauth', httpOnly: true, sameSite: 'Lax', secure } as const;
+  const localeCookieOptions = { path: '/', httpOnly: true, sameSite: 'Lax', secure } as const;
   // Links into HubSpot's editor go to app.hubspot.com, also when the install page is a stand-in.
   const editorBase = /^https:\/\/app(-[a-z0-9]+)?\.hubspot\.com$/.test(config.hubspotAppBase) ? config.hubspotAppBase : 'https://app.hubspot.com';
 
@@ -144,7 +149,7 @@ export function createApp(deps: AppDeps) {
   app.use('*', async (c, next) => {
     const lang = c.req.query('lang');
     if (lang && /^(en|de|fr|it)$/.test(lang)) {
-      setCookie(c, 'st_locale', lang, { path: '/', maxAge: 365 * 86400, sameSite: 'Lax', secure });
+      setCookie(c, 'st_locale', lang, { ...localeCookieOptions, maxAge: 365 * 86400 });
     }
     await next();
   });
@@ -195,7 +200,7 @@ export function createApp(deps: AppDeps) {
     if (!session) {
       // A cookie that no longer works: the session ended (after SESSION_DAYS, or the account was disconnected).
       const ended = Boolean(getCookie(c, SESSION_COOKIE));
-      if (ended) deleteCookie(c, SESSION_COOKIE, { path: '/' });
+      if (ended) deleteCookie(c, SESSION_COOKIE, sessionCookieOptions);
       const notice = c.req.query('denied')
         ? 'denied'
         : c.req.query('disconnected')
@@ -285,13 +290,13 @@ export function createApp(deps: AppDeps) {
   app.get('/oauth/start', (c) => {
     if (!configured) return c.redirect('/?error=notConfigured', 302);
     const { state, cookie } = sessions.state();
-    setCookie(c, STATE_COOKIE, cookie, { path: '/oauth', maxAge: 600, httpOnly: true, sameSite: 'Lax', secure });
+    setCookie(c, STATE_COOKIE, cookie, { ...stateCookieOptions, maxAge: 600 });
     return c.redirect(authorizeUrl(oauth, state), 302);
   });
 
   app.get('/oauth/callback', async (c) => {
     const stateCookie = getCookie(c, STATE_COOKIE);
-    deleteCookie(c, STATE_COOKIE, { path: '/oauth' });
+    deleteCookie(c, STATE_COOKIE, stateCookieOptions);
     if (c.req.query('error')) return c.redirect('/?denied=1', 302);
     const code = c.req.query('code');
     if (!code || !sessions.checkState(stateCookie, c.req.query('state'))) return c.redirect('/?error=session', 302);
@@ -309,11 +314,8 @@ export function createApp(deps: AppDeps) {
       console.log(`Supertext: HubSpot account ${account.accountId} connected (HubSpot user ${installation.userId || '?'})`);
       const user: SessionUser = { userId: installation.userId, user: installation.user };
       setCookie(c, SESSION_COOKIE, sessions.create(account.accountId, account.sessionEpoch!, user), {
-        path: '/',
+        ...sessionCookieOptions,
         maxAge: SESSION_DAYS * 86400,
-        httpOnly: true,
-        sameSite: 'Lax',
-        secure,
       });
       return c.redirect(account.targets.length > 0 ? '/' : '/settings', 302);
     } catch (error) {
@@ -327,7 +329,7 @@ export function createApp(deps: AppDeps) {
     const session = await current(c);
     const form = await c.req.parseBody();
     if (session && !sessions.checkCsrf(session.cookie, String(form.csrf ?? ''))) return c.redirect('/?error=session', 303);
-    deleteCookie(c, SESSION_COOKIE, { path: '/' });
+    deleteCookie(c, SESSION_COOKIE, sessionCookieOptions);
     return c.redirect('/?loggedOut=1', 303);
   });
 
@@ -337,12 +339,12 @@ export function createApp(deps: AppDeps) {
     if (session && sessions.checkCsrf(session.cookie, String(form.csrf ?? ''))) {
       // Remove the app from HubSpot too (Connected apps); the data here is deleted either way.
       await uninstallApp(hubspot(session.account)).catch((error) =>
-        console.warn(`Supertext: HubSpot account ${session.account.accountId}: uninstall in HubSpot failed:`, error instanceof Error ? error.message : error),
+        console.warn('Supertext: HubSpot account %s: uninstall in HubSpot failed:', session.account.accountId, error instanceof Error ? error.message : error),
       );
       await store.deleteAccount(session.account.accountId);
       console.log(`Supertext: HubSpot account ${session.account.accountId} disconnected; its data was deleted.`);
     }
-    deleteCookie(c, SESSION_COOKIE, { path: '/' });
+    deleteCookie(c, SESSION_COOKIE, sessionCookieOptions);
     return c.redirect('/?disconnected=1', 303);
   });
 
@@ -706,7 +708,7 @@ export function createApp(deps: AppDeps) {
       try {
         if ((await links.recheck(l.kind, l.itemId, l.language)) === 'updated') updated++;
       } catch (error) {
-        console.warn(`Links of ${l.kind} ${l.itemId} not updated:`, error instanceof Error ? error.message : error);
+        console.warn('Links of %s %s not updated:', l.kind, l.itemId, error instanceof Error ? error.message : error);
       }
     }
     return c.redirect(`/links?updated=${updated}`, 303);
@@ -787,9 +789,9 @@ export function createApp(deps: AppDeps) {
     // The interface language belongs to this browser (each colleague picks their own), not to the account.
     const uiLanguage = field('uiLanguage');
     if (/^(en|de|fr|it)$/.test(uiLanguage)) {
-      setCookie(c, 'st_locale', uiLanguage, { path: '/', maxAge: 365 * 86400, sameSite: 'Lax', secure });
+      setCookie(c, 'st_locale', uiLanguage, { ...localeCookieOptions, maxAge: 365 * 86400 });
     } else if (uiLanguage === 'auto') {
-      deleteCookie(c, 'st_locale', { path: '/' });
+      deleteCookie(c, 'st_locale', localeCookieOptions);
     }
 
     await store.saveAccount(account);

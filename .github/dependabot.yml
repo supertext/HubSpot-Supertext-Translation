@@ -4,6 +4,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Releases are taken a week after they come out, so a compromised version is usually withdrawn by then.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     # Major versions we can't take yet (see docs/DEVELOPER.md → Dependency updates):
     ignore:
@@ -18,6 +21,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Releases are taken a week after they come out, so a compromised version is usually withdrawn by then.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       actions:

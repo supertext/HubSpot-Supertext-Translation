@@ -109,6 +109,7 @@ export function restore(html: string, tags: string[], source?: string): string {
     seen.add(i);
     const space = spaces?.get(i);
     const before = space?.before && WORD.test(whole[offset - 1] ?? '') ? ' ' : '';
+    // nosemgrep: regex_dos -- WORD matches one character
     const after = space?.after && WORD.test(whole[offset + all.length] ?? '') ? ' ' : '';
     return before + tags[i] + after;
   });

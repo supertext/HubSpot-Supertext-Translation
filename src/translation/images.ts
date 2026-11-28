@@ -50,14 +50,17 @@ interface Slot {
 
 const IMG = /<img\b[^>]*>/gi;
 const attr = (tag: string, name: string): string | undefined => {
+  // nosemgrep: detect-non-literal-regexp -- name is a fixed attribute name from this file (src, alt), never input
   const match = new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, 'i').exec(tag);
   return match ? (match[2] ?? match[3] ?? '') : undefined;
 };
 /** `tag` with attribute `name` set to `value` (added if missing). */
 const withAttr = (tag: string, name: string, value: string | undefined): string => {
+  // nosemgrep: detect-non-literal-regexp -- name is a fixed attribute name from this file (src, alt), never input
   const pattern = new RegExp(`\\s${name}\\s*=\\s*("[^"]*"|'[^']*')`, 'i');
   if (value === undefined) return tag.replace(pattern, '');
   const quoted = ` ${name}="${value.replace(/"/g, '&quot;')}"`;
+  // nosemgrep: regex_dos -- a fixed attribute pattern without nested quantifiers
   return pattern.test(tag) ? tag.replace(pattern, quoted) : tag.replace(/^<img\b/i, `<img${quoted}`);
 };
 

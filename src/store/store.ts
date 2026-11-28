@@ -248,6 +248,9 @@ export const newJobId = (): string => randomUUID();
  * PostgresStore.migrate() re-encrypts values that aren't on the current key yet. A value no key
  * opens is logged (never the value) and read as ''.
  */
+/** AES-GCM authentication tag: the full 16 bytes. */
+const TAG_BYTES = 16;
+
 export class Secrets {
   private readonly keys: { id: string; key: Buffer }[];
 
@@ -274,7 +277,7 @@ export class Secrets {
     if (!value) return '';
     const { id, key } = this.keys[0];
     const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: TAG_BYTES });
     const data = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
     return ['v2', id, iv.toString('base64'), cipher.getAuthTag().toString('base64'), data.toString('base64')].join(':');
   }
@@ -289,10 +292,15 @@ export class Secrets {
       console.error('Supertext: a stored secret has an unknown format; it is ignored.');
       return '';
     }
+    // A shortened tag would make forgeries easier: only full 16-byte tags are accepted.
+    if (Buffer.from(tag, 'base64').length !== TAG_BYTES) {
+      console.error('Supertext: a stored secret has a shortened authentication tag; it is ignored.');
+      return '';
+    }
     const candidates = keyId ? this.keys.filter((k) => k.id === keyId) : this.keys;
     for (const { key } of candidates) {
       try {
-        const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'));
+        const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'), { authTagLength: TAG_BYTES });
         decipher.setAuthTag(Buffer.from(tag, 'base64'));
         return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8');
       } catch {

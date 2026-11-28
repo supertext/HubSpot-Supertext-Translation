@@ -97,6 +97,7 @@ async function published(args: TranslateArgs, result: TranslateResult): Promise<
     await publishDraft(args.client, args.kind, result.targetId);
     return { ...result, published: true };
   } catch (error) {
+    // nosemgrep: unsafe-formatstring -- the format string is our own text with IDs, logged only
     console.warn(`Supertext: ${args.kind} ${result.targetId} not published:`, error instanceof Error ? error.message : error);
     return { ...result, publishError: errorInfo(error) };
   }
@@ -140,6 +141,7 @@ async function write(args: TranslateArgs): Promise<TranslateResult> {
         linkResult = await links.rewrite(values, args.language, existingId ? await links.kept(kind, existingId) : []);
       } catch (error) {
         linkResult = undefined;
+        // nosemgrep: unsafe-formatstring -- the format string is our own text with IDs, logged only
         console.warn(`Links of ${kind} ${String(source.id)} not updated:`, error instanceof Error ? error.message : error);
       }
     }
@@ -153,6 +155,7 @@ async function write(args: TranslateArgs): Promise<TranslateResult> {
     try {
       await links.translated(kind, String(source.id), args.language, targetId, linkResult);
     } catch (error) {
+      // nosemgrep: unsafe-formatstring -- the format string is our own text with IDs, logged only
       console.warn(`Links waiting for ${kind} ${String(source.id)} not updated:`, error instanceof Error ? error.message : error);
     }
   };

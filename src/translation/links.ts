@@ -280,6 +280,7 @@ export class ContentLinks {
       const mayPublish = kind !== 'kb-article' || this.publishScopes?.includes(KB_PUBLISH_SCOPE);
       if (this.publishScopes && mayPublish && canPublish(kind) && live && itemState(live) === 'published') {
         await publishDraft(this.client, kind, itemId).catch((error) =>
+          // nosemgrep: unsafe-formatstring -- the format string is our own text with IDs, logged only
           console.warn(`Supertext: links of ${kind} ${itemId} not published:`, error instanceof Error ? error.message : error),
         );
       }

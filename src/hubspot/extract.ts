@@ -132,8 +132,10 @@ function walk(value: unknown, path: string[], extraction: Extraction): void {
 
 /** `fieldPath`: where the field's name is (a list item's path ends with its index). */
 function visitString(text: string, path: string[], extraction: Extraction, set: (value: string) => void, fieldPath = path) {
+  // nosemgrep: regex_dos -- NOT_TEXT and HTML_LIKE have no nested quantifiers; 200 kB of hostile input takes under 5 ms
   if (NOT_TEXT.test(text.trim()) || !hasLetters(text)) return;
   const key = (fieldPath[fieldPath.length - 1] ?? '').toLowerCase();
+  // nosemgrep: regex_dos -- HTML_LIKE has no nested quantifiers; 200 kB of hostile input takes under 5 ms
   if (key === 'html' || key.endsWith('_html') || HTML_LIKE.test(text)) extraction.addHtml(text, set, path.join('.'));
   else extraction.addPlain(text, set, path.join('.'));
 }

@@ -4,6 +4,8 @@ All notable changes to Supertext Translation for HubSpot.
 
 ## Unreleased
 
+- Security: every cookie (session, OAuth state, interface language) is set and deleted with `HttpOnly` and `SameSite=Lax`; stored secrets only accept full-length authentication tags. Found by the new security scans (Semgrep and OWASP ZAP, weekly and on every code change).
+
 ## 1.5.0 — 2026-11-28
 
 - Security: stored tokens and API keys name the key they were encrypted with, earlier keys still decrypt (`APP_ENCRYPTION_KEY_PREVIOUS`, and the client secret), and values are re-encrypted with the current key on start, so changing `APP_ENCRYPTION_KEY` or the client secret no longer loses them silently; a value no key opens is logged. Request bodies are limited to 1 MB (the import: 10 MB), *Test connection* to 10 and new translations to 30 a minute per account, with at most 5 running at once (*Too many requests*). HSTS over HTTPS; the container no longer runs as root.
