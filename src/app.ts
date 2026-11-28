@@ -95,6 +95,7 @@ export function services(deps: AppDeps) {
  * of Links/Images show the account's own images) and data: (CSS icons). No inline scripts, no
  * plugins, no other <base>, forms only to the app, and never inside a frame.
  */
+export const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self'",
@@ -131,6 +132,8 @@ export function createApp(deps: AppDeps) {
     c.header('Content-Security-Policy', CONTENT_SECURITY_POLICY);
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     c.header('X-Content-Type-Options', 'nosniff');
+    // The app needs no camera, microphone, location or other browser features.
+    c.header('Permissions-Policy', PERMISSIONS_POLICY);
     // Browsers that saw the app over HTTPS never use plain HTTP for it again (for a year).
     if (secure) c.header('Strict-Transport-Security', 'max-age=31536000');
     // Pages show the account's live state: never from a cache (static files set their own, see server.ts).

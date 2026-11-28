@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT_SECURITY_POLICY } from '../src/app.js';
+import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY } from '../src/app.js';
 import { Thumb } from '../src/views/images.js';
 import { MAX_BODY_BYTES, RateLimiter } from '../src/auth/limits.js';
 import { encryptionKeys } from '../src/config.js';
@@ -17,6 +17,8 @@ describe('security headers and image addresses', () => {
       expect(csp).toContain(part);
     }
     expect(csp).not.toContain('unsafe-inline');
+    expect(response.headers.get('permissions-policy')).toBe(PERMISSIONS_POLICY);
+    expect(PERMISSIONS_POLICY).toContain('camera=()');
   });
 
   it('shows only HTTPS image addresses as thumbnails, anything else as text', async () => {

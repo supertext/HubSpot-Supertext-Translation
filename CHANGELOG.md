@@ -4,7 +4,7 @@ All notable changes to Supertext Translation for HubSpot.
 
 ## Unreleased
 
-- Security: every cookie (session, OAuth state, interface language) is set and deleted with `HttpOnly` and `SameSite=Lax`; stored secrets only accept full-length authentication tags. Found by the new security scans (Semgrep and OWASP ZAP, weekly and on every code change).
+- Security: every cookie (session, OAuth state, interface language) is set and deleted with `HttpOnly` and `SameSite=Lax`; stored secrets only accept full-length authentication tags; pages send a `Permissions-Policy` that turns off camera, microphone, location, payment and USB. Found by the new security scans (Semgrep and OWASP ZAP, weekly and on every code change).
 
 ## 1.5.0 — 2026-11-28
 
