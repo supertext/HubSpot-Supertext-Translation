@@ -18,6 +18,8 @@ describe('security headers and image addresses', () => {
     }
     expect(csp).not.toContain('unsafe-inline');
     expect(response.headers.get('permissions-policy')).toBe(PERMISSIONS_POLICY);
+    expect(response.headers.get('reporting-endpoints')).toBe('csp="https://pluginhealth.supertext.com/api/v1/csp-report"');
+    expect(csp).toContain('report-to csp');
     expect(PERMISSIONS_POLICY).toContain('camera=()');
   });
 

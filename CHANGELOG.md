@@ -4,6 +4,7 @@ All notable changes to Supertext Translation for HubSpot.
 
 ## Unreleased
 
+- Security: what the Content-Security-Policy blocks in a browser is reported to Supertext Plugin Health (*CSP reports*), so a page broken by the policy shows up the same day.
 - Security: every cookie (session, OAuth state, interface language) is set and deleted with `HttpOnly` and `SameSite=Lax`; stored secrets only accept full-length authentication tags; pages send a `Permissions-Policy` that turns off camera, microphone, location, payment and USB. Found by the new security scans (Semgrep and OWASP ZAP, weekly and on every code change).
 
 ## 1.5.0 — 2026-11-28
