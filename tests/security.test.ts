@@ -3,6 +3,9 @@ import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY } from '../src/app.js';
 import { Thumb } from '../src/views/images.js';
 import { MAX_BODY_BYTES, RateLimiter } from '../src/auth/limits.js';
 import { encryptionKeys } from '../src/config.js';
+import { checkInstalls } from '../src/hubspot/installs.js';
+import type { Store } from '../src/store/store.js';
+import type { TokenManager } from '../src/hubspot/tokens.js';
 import { Secrets } from '../src/store/store.js';
 import { MAX_RUNNING_JOBS } from '../src/translation/jobs.js';
 import { setup, STANDARD_SETTINGS } from './helpers.js';
@@ -68,6 +71,44 @@ describe('stored secrets', () => {
     } finally {
       console.error = original;
     }
+  });
+
+  it('tells a value no key opens apart from an empty one', () => {
+    const stored = new Secrets('lost-key').encrypt('token');
+    const other = new Secrets('other-key');
+    expect(other.unreadable(stored)).toBe(true);
+    expect(other.unreadable('')).toBe(false);
+    // Readable again once the key it was stored with is configured.
+    expect(new Secrets(['other-key', 'lost-key']).unreadable(stored)).toBe(false);
+    expect(new Secrets('other-key').unreadable('not-a-secret')).toBe(true);
+  });
+
+  it('keeps the tokens of an account whose key is missing, instead of erasing them', async () => {
+    // APP_ENCRYPTION_KEY rotated without APP_ENCRYPTION_KEY_PREVIOUS: the ciphertext is still
+    // there and opens again once the key comes back, so the daily check must not touch it.
+    const touched: string[] = [];
+    const store = {
+      accountStates: async () => [{ accountId: '42', connected: false, unreadable: true }],
+      saveTokens: async (accountId: string) => void touched.push(`saveTokens ${accountId}`),
+      deleteAccount: async (accountId: string) => void touched.push(`deleteAccount ${accountId}`),
+    } as unknown as Store;
+    const tokens = {
+      source: () => {
+        throw new Error('the daily check must not refresh an account it cannot decrypt');
+      },
+    } as unknown as TokenManager;
+
+    const warnings: unknown[] = [];
+    const original = console.warn;
+    console.warn = (...args: unknown[]) => warnings.push(args.join(' '));
+    try {
+      const result = await checkInstalls({ store, tokens });
+      expect(result).toEqual({ checked: 0, uninstalled: [], deleted: [], unreadable: ['42'] });
+    } finally {
+      console.warn = original;
+    }
+    expect(touched).toEqual([]);
+    expect(String(warnings[0])).toContain('APP_ENCRYPTION_KEY_PREVIOUS');
   });
 
   it('puts APP_ENCRYPTION_KEY first, then the previous keys and the client secret', () => {

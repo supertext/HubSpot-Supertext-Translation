@@ -928,7 +928,7 @@ describe('disconnecting', () => {
     const tokens = new TokenManager(env.store, services({ config: env.config, store: env.store, fetch: env.fetchFn }).oauth, () => now);
 
     // Still installed: the daily check only refreshes the token.
-    expect(await checkInstalls({ store: env.store, tokens, now: () => now })).toEqual({ checked: 1, uninstalled: [], deleted: [] });
+    expect(await checkInstalls({ store: env.store, tokens, now: () => now })).toEqual({ checked: 1, uninstalled: [], deleted: [], unreadable: [] });
 
     env.hubspot.revoke(); // uninstalled in HubSpot
     expect(await checkInstalls({ store: env.store, tokens, now: () => now })).toMatchObject({ uninstalled: [PORTAL_ID], deleted: [] });

@@ -171,11 +171,17 @@ export class PostgresStore implements Store {
 
   async accountStates() {
     const { rows } = await this.pool.query("SELECT account_id, refresh_token, data->>'disconnectedAt' AS disconnected_at FROM accounts");
-    return rows.map((row) => ({
-      accountId: String(row.account_id),
-      connected: this.secrets.decrypt(String(row.refresh_token ?? '')) !== '',
-      ...(row.disconnected_at ? { disconnectedAt: String(row.disconnected_at) } : {}),
-    }));
+    return rows.map((row) => {
+      const stored = String(row.refresh_token ?? '');
+      // A token no key opens must not read as "no token": installs.ts would erase it.
+      const unreadable = this.secrets.unreadable(stored);
+      return {
+        accountId: String(row.account_id),
+        connected: !unreadable && this.secrets.decrypt(stored) !== '',
+        ...(unreadable ? { unreadable: true } : {}),
+        ...(row.disconnected_at ? { disconnectedAt: String(row.disconnected_at) } : {}),
+      };
+    });
   }
 
   async saveReporterState(accountId: string, state: ReporterState) {

@@ -11,7 +11,9 @@ import type { TokenManager } from './tokens.js';
  * - deletes the data of accounts disconnected for DELETE_AFTER_DAYS (settings, the encrypted
  *   Supertext key, history, links, image records). Connecting again before that keeps everything.
  *
- * Other failures (HubSpot unreachable) change nothing; the next run tries again.
+ * Other failures (HubSpot unreachable) change nothing; the next run tries again. An account whose
+ * tokens no configured encryption key opens is left alone entirely: erasing them would throw away
+ * what APP_ENCRYPTION_KEY_PREVIOUS could still recover.
  */
 export const DELETE_AFTER_DAYS = 30;
 export const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -22,12 +24,22 @@ export interface InstallCheck {
   uninstalled: string[];
   /** Accounts whose data was deleted in this run. */
   deleted: string[];
+  /** Accounts whose stored tokens no configured encryption key opens; nothing was changed for them. */
+  unreadable: string[];
 }
 
 export async function checkInstalls(deps: { store: Store; tokens: TokenManager; now?: () => number }): Promise<InstallCheck> {
   const now = deps.now ?? Date.now;
-  const result: InstallCheck = { checked: 0, uninstalled: [], deleted: [] };
+  const result: InstallCheck = { checked: 0, uninstalled: [], deleted: [], unreadable: [] };
   for (const state of await deps.store.accountStates()) {
+    if (state.unreadable) {
+      // Not connected, but not disconnected either: keep the tokens, they may open again.
+      result.unreadable.push(state.accountId);
+      console.warn(
+        `Supertext: the stored tokens of HubSpot account ${state.accountId} could not be decrypted; they are kept untouched. Set APP_ENCRYPTION_KEY_PREVIOUS to the key they were stored with.`,
+      );
+      continue;
+    }
     if (state.connected) {
       result.checked++;
       try {
