@@ -7,6 +7,7 @@ import { checkInstalls } from '../src/hubspot/installs.js';
 import type { Store } from '../src/store/store.js';
 import type { TokenManager } from '../src/hubspot/tokens.js';
 import { Secrets } from '../src/store/store.js';
+import { PostgresStore } from '../src/store/postgres.js';
 import { MAX_RUNNING_JOBS } from '../src/translation/jobs.js';
 import { setup, STANDARD_SETTINGS } from './helpers.js';
 
@@ -87,10 +88,12 @@ describe('stored secrets', () => {
     // APP_ENCRYPTION_KEY rotated without APP_ENCRYPTION_KEY_PREVIOUS: the ciphertext is still
     // there and opens again once the key comes back, so the daily check must not touch it.
     const touched: string[] = [];
+    const clock: (string | null)[] = [];
     const store = {
       accountStates: async () => [{ accountId: '42', connected: false, unreadable: true }],
       saveTokens: async (accountId: string) => void touched.push(`saveTokens ${accountId}`),
       deleteAccount: async (accountId: string) => void touched.push(`deleteAccount ${accountId}`),
+      setUnreadableSince: async (_accountId: string, at: string | null) => void clock.push(at),
     } as unknown as Store;
     const tokens = {
       source: () => {
@@ -102,13 +105,80 @@ describe('stored secrets', () => {
     const original = console.warn;
     console.warn = (...args: unknown[]) => warnings.push(args.join(' '));
     try {
-      const result = await checkInstalls({ store, tokens });
+      const result = await checkInstalls({ store, tokens, now: () => Date.parse('2026-12-01T00:00:00Z') });
       expect(result).toEqual({ checked: 0, uninstalled: [], deleted: [], unreadable: ['42'] });
     } finally {
       console.warn = original;
     }
     expect(touched).toEqual([]);
+    // The 90-day clock starts; nothing else changes.
+    expect(clock).toEqual(['2026-12-01T00:00:00.000Z']);
     expect(String(warnings[0])).toContain('APP_ENCRYPTION_KEY_PREVIOUS');
+  });
+
+  it('deletes an account whose tokens stay unreadable for 90 days, and stops the clock once they open again', async () => {
+    const day = 86_400_000;
+    const since = Date.parse('2026-09-01T00:00:00Z');
+    let states: { accountId: string; connected: boolean; unreadable?: boolean; unreadableSince?: string }[] = [
+      { accountId: '42', connected: false, unreadable: true, unreadableSince: new Date(since).toISOString() },
+    ];
+    const touched: string[] = [];
+    const store = {
+      accountStates: async () => states,
+      saveTokens: async (accountId: string) => void touched.push(`saveTokens ${accountId}`),
+      deleteAccount: async (accountId: string) => void touched.push(`deleteAccount ${accountId}`),
+      setUnreadableSince: async (accountId: string, at: string | null) => void touched.push(`setUnreadableSince ${accountId} ${at}`),
+    } as unknown as Store;
+    const tokens = { source: () => ({ refreshed: async () => 'token' }) } as unknown as TokenManager;
+    const quiet = console.warn;
+    console.warn = () => undefined;
+    try {
+      // 89 days: kept.
+      expect((await checkInstalls({ store, tokens, now: () => since + 89 * day })).deleted).toEqual([]);
+      expect(touched).toEqual([]);
+      // 90 days: deleted.
+      expect((await checkInstalls({ store, tokens, now: () => since + 90 * day })).deleted).toEqual(['42']);
+      expect(touched).toEqual(['deleteAccount 42']);
+      // Readable again before that: refreshed as usual, and the clock is cleared.
+      touched.length = 0;
+      states = [{ accountId: '42', connected: true, unreadableSince: new Date(since).toISOString() }];
+      expect((await checkInstalls({ store, tokens, now: () => since + 10 * day })).checked).toBe(1);
+      expect(touched).toEqual(['setUnreadableSince 42 null']);
+    } finally {
+      console.warn = quiet;
+    }
+  });
+
+  it('keeps a Supertext API key no key opens when the account is saved', async () => {
+    // Saving Settings without typing a key, or connecting HubSpot again, saves the account with
+    // apiKey '' (what decrypt gives): that must not overwrite the stored ciphertext.
+    const stored = new Secrets('lost-key').encrypt('st-key');
+    const queries: { sql: string; params: unknown[] }[] = [];
+    const store = new PostgresStore('postgres://unused', new Secrets('other-key'));
+    (store as unknown as { pool: unknown }).pool = {
+      query: async (sql: string, params: unknown[] = []) => {
+        queries.push({ sql, params });
+        return { rows: sql.startsWith('SELECT') ? [{ account_id: '42', data: {}, access_token: '', refresh_token: '', token_expires_at: 0, api_key: stored }] : [] };
+      },
+    };
+    const keeps = () => queries.at(-1)!.params[3];
+
+    const account = (await store.getAccount('42'))!;
+    expect(account.apiKey).toBe('');
+    expect(account.apiKeyUnreadable).toBe(true);
+
+    await store.saveAccount(account);
+    expect(queries.at(-1)!.sql).toContain('CASE WHEN $4::boolean THEN accounts.api_key ELSE $2 END');
+    expect(keeps()).toBe(true);
+    // The marker is read only: it never goes into the stored settings.
+    expect(queries.at(-1)!.params[2]).not.toHaveProperty('apiKeyUnreadable');
+
+    await store.saveAccount({ ...account, apiKey: 'new-key' });
+    expect(keeps()).toBe(false);
+    await store.saveAccount({ ...account, apiKeyUnreadable: false });
+    expect(keeps()).toBe(false);
+    await store.saveAccount({ ...account, apiKeyUnreadable: undefined, apiKey: '' });
+    expect(keeps()).toBe(false);
   });
 
   it('puts APP_ENCRYPTION_KEY first, then the previous keys and the client secret', () => {

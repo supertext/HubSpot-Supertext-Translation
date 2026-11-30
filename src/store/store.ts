@@ -21,6 +21,12 @@ export interface Account {
   /** The account's own Supertext API key ('' = the server's, if SUPERTEXT_API_KEY_ACCOUNT is this account). */
   apiKey: string;
   /**
+   * Read only, never stored: the database holds a Supertext API key that no configured encryption
+   * key opens, so `apiKey` reads as ''. Saving the account then keeps the stored value, unless a
+   * new key was entered or the key was removed on purpose (set this to false). Secrets.unreadable.
+   */
+  apiKeyUnreadable?: boolean;
+  /**
    * *Classic API*: true = Supertext's API v1 (the key from supertext.com → Integrations → API),
    * false = the platform API (API v2, a workspace key `st_live_…`). Unset (accounts from before
    * the setting) = checked, see `usesClassicApi` in config.ts.
@@ -68,6 +74,12 @@ export interface Account {
    * DELETE_AFTER_DAYS later (hubspot/installs.ts).
    */
   disconnectedAt?: string;
+  /**
+   * When the daily check first found tokens no configured encryption key opens; unset otherwise.
+   * Written only by `Store.setUnreadableSince`. The account's data is deleted
+   * DELETE_UNREADABLE_AFTER_DAYS later unless the key is configured again (hubspot/installs.ts).
+   */
+  unreadableSince?: string;
   /**
    * Sessions are valid only with this epoch (auth/session.ts); set when the account first
    * connects. Deleting the account (Disconnect) ends every session.
@@ -191,7 +203,9 @@ export interface Store {
    * `unreadable`: it has tokens, but no configured encryption key opens them, so it is neither
    * connected nor safe to treat as disconnected (Secrets.unreadable).
    */
-  accountStates(): Promise<{ accountId: string; connected: boolean; unreadable?: boolean; disconnectedAt?: string }[]>;
+  accountStates(): Promise<{ accountId: string; connected: boolean; unreadable?: boolean; unreadableSince?: string; disconnectedAt?: string }[]>;
+  /** Starts (an ISO date) or clears (null) the clock for an account whose tokens no key opens. */
+  setUnreadableSince(accountId: string, at: string | null): Promise<void>;
   /** Stores only the reporter's state, so a report finishing late never overwrites newer settings. */
   saveReporterState(accountId: string, state: ReporterState): Promise<void>;
   /** Forgets everything about the account: settings, tokens, translations, jobs. */
@@ -360,6 +374,7 @@ export class MemoryStore implements Store {
       tokenExpiresAt: stored?.tokenExpiresAt ?? 0,
       reporter: stored?.reporter ?? null,
       disconnectedAt: stored?.disconnectedAt,
+      unreadableSince: stored?.unreadableSince,
     });
   }
 
@@ -378,7 +393,15 @@ export class MemoryStore implements Store {
       accountId: a.accountId,
       connected: Boolean(a.refreshToken),
       ...(a.disconnectedAt ? { disconnectedAt: a.disconnectedAt } : {}),
+      ...(a.unreadableSince ? { unreadableSince: a.unreadableSince } : {}),
     }));
+  }
+
+  async setUnreadableSince(accountId: string, at: string | null) {
+    const account = this.accounts.get(accountId);
+    if (!account) return;
+    if (at) account.unreadableSince = at;
+    else delete account.unreadableSince;
   }
 
   async saveReporterState(accountId: string, state: ReporterState) {

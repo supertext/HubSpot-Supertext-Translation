@@ -847,7 +847,11 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
 
     const apiKey = field('apiKey').trim();
     account.classicApi = field('classicApi') === '1';
-    if (field('removeKey') === '1') account.apiKey = '';
+    // Removing the key also removes one that can't be decrypted (saveAccount keeps that otherwise).
+    if (field('removeKey') === '1') {
+      account.apiKey = '';
+      account.apiKeyUnreadable = false;
+    }
     if (apiKey) account.apiKey = apiKey;
     const tone = field('tone');
     account.tone = tone === 'more' || tone === 'less' ? tone : 'default';
