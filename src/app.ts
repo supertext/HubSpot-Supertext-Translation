@@ -428,12 +428,14 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
     const kind = typeof body.kind === 'string' && isKind(body.kind) ? body.kind : undefined;
     // `itemIds` (a batch), or `itemId` (one item, as before 1.4).
     const requested = Array.isArray(body.itemIds) ? body.itemIds : body.itemId !== undefined ? [body.itemId] : [];
-    const itemIds = [...new Set(requested.filter((id): id is string => typeof id === 'string' && /^[\w-]{1,40}$/.test(id)))];
-    if (!kind || itemIds.length === 0 || itemIds.length !== requested.length || languages.length === 0) {
+    // Refuse an ID that isn't one; duplicates are dropped (JobRequest.itemIds), not an error.
+    const valid = requested.filter((id): id is string => typeof id === 'string' && /^[\w-]{1,40}$/.test(id));
+    const itemIds = [...new Set(valid)];
+    if (!kind || itemIds.length === 0 || valid.length !== requested.length || languages.length === 0) {
       return c.json({ error: { message: 'Select an item and at least one language.', code: 'select' } }, 400);
     }
     if (itemIds.length > MAX_BATCH) {
-      return c.json({ error: errorInfo(new LocalizedError(`Select at most ${MAX_BATCH} items.`, 'tooMany')) }, 400);
+      return c.json({ error: errorInfo(new LocalizedError(`Select at most ${MAX_BATCH} items.`, 'tooMany', { max: MAX_BATCH })) }, 400);
     }
     if (kind === 'kb-article' && !knowledgeBase(account)) {
       return c.json({ error: { message: 'The knowledge base is not connected.', code: 'hubspotForbidden' } }, 400);
@@ -575,6 +577,10 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
         includeChanged: form.get('includeChanged') === '1',
         overwrite: form.get('overwrite') === '1',
       });
+      // The Translate page's list caches the versions each item has: an import changes them.
+      for (const kind of new Set(results.map((r) => r.kind).filter((kind): kind is Kind => Boolean(kind)))) {
+        catalog.forget(session.account.accountId, kind);
+      }
       return importPage(c, session, { results });
     } catch (error) {
       if (!(error instanceof LocalizedError)) console.error('Supertext: import failed', error);

@@ -39,7 +39,10 @@ export interface JobRequest {
   startedBy?: string;
 }
 
-/** Errors that make every further item and language fail too: stop the job. */
+/**
+ * Errors that make every further item and language fail too: stop the job. Any other error fails
+ * only the item it happened on (itemMissing, isTranslation, a 404/429/5xx from HubSpot ...).
+ */
 const FATAL = new Set([
   'noApiKey',
   'auth',
@@ -50,9 +53,6 @@ const FATAL = new Set([
   'hubspotForbidden',
   'hubspotUnreachable',
 ]);
-
-/** Errors about one item (every language of it fails): the batch goes on with the next item. */
-const ITEM_FATAL = new Set(['itemMissing', 'isTranslation', 'noSourceLanguage', 'unsupportedLanguage']);
 
 /** The job's items, in order. */
 export const jobItemIds = (job: Job): string[] => job.itemIds ?? [job.itemId];
@@ -237,9 +237,9 @@ async function translateOne(
       throw fromSdk(error);
     }
   } catch (error) {
-    const failure = errorInfo(error);
-    if (!batch || FATAL.has(failure.code ?? '') || ITEM_FATAL.has(failure.code ?? '')) return failRest(failure);
-    throw error;
+    // In a batch only a FATAL error stops the job (failRest decides): everything else fails this
+    // item and the next one still runs. HubSpot's 404, 429 and 5xx used to end the whole batch.
+    return failRest(errorInfo(error));
   }
   const { client, source, info, draft, itemLanguage } = prepared;
 
@@ -313,13 +313,13 @@ async function finish(store: Store, job: Job, status: Job['status'], error?: Err
   return job;
 }
 
-/** Totals for the summary line. */
 /** Results the job will have when it's done (items × languages). */
 export const jobSize = (job: Job): number => jobItemIds(job).length * job.languages.length;
 
 /** The item's name in the job ('' if not loaded yet). */
 export const jobTitle = (job: Job, itemId: string): string => job.titles?.[itemId] ?? (itemId === job.itemId ? job.itemTitle : '');
 
+/** Totals for the summary line. */
 export function jobTotals(job: Job): { created: number; updated: number; kept: number; failed: number } {
   const count = (state: JobItem['state']) => job.items.filter((item) => item.state === state).length;
   return { created: count('created'), updated: count('updated'), kept: count('kept'), failed: count('failed') };

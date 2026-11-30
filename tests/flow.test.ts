@@ -297,6 +297,25 @@ describe('batches', () => {
     expect(odd.status).toBe(400);
     expect(env.supertext.documents.length).toBe(0);
   });
+
+  it('goes on with the next item when HubSpot has a bad minute on one of them', async () => {
+    const env = setup();
+    await env.connect();
+    await env.saveSettings(STANDARD_SETTINGS);
+    // HubSpot answers 503 for item 101 while the batch is loading it.
+    env.hubspot.failItem('101', 503, 5);
+
+    const started = await env.api('POST', '/api/jobs', { kind: 'site-page', itemIds: ['101', '102'], languages: ['de-ch'] });
+    const { id } = (await started.json()) as { id: string };
+    await env.settle();
+    const job = (await env.store.getJob(PORTAL_ID, id))!;
+
+    // The job finished, 101 failed on its own, and the item after it was still translated.
+    expect(job.status).toBe('done');
+    const results = job.items.map((item) => `${item.itemId} ${item.state} ${item.error?.code ?? ''}`.trim());
+    expect(results).toEqual(['101 failed hubspotUnavailable', '102 created']);
+    expect(version(env, 'site-page', '102', 'de-ch')).toBeTruthy();
+  });
 });
 
 describe('connecting again', () => {

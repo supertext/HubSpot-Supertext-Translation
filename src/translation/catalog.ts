@@ -36,6 +36,10 @@ export class Catalog {
   /** All translatable items of the kind with their versions; `complete` is false past {@link MAX_LISTED}. */
   async rows(client: HubSpotClient, store: Store, account: Account, kind: Kind, fresh = false): Promise<{ rows: CatalogRow[]; complete: boolean }> {
     const key = `${account.accountId}|${kind}`;
+    // Lists of accounts nobody is looking at any more are not kept (up to MAX_LISTED items each).
+    for (const [other, { at }] of this.entries) {
+      if (other !== key && this.now() - at > CATALOG_TTL_MS) this.entries.delete(other);
+    }
     let entry = this.entries.get(key);
     if (fresh || !entry || this.now() - entry.at > CATALOG_TTL_MS) {
       const list = await listAllItems(client, kind);
