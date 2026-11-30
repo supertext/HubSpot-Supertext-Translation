@@ -274,6 +274,7 @@ What runs:
    - the text is in the target language (common-word count), `de-CH` without "ß";
    - the job summary (*Done: 3 created …*) and no error in the job panel;
    - translating both website pages again **as one batch** with *Update existing versions* updates the same drafts in place (*6 updated*, no new items, the job named *About us and 1 more*, both pages ticked again after the reload), checked again.
+   - a batch of the three knowledge base articles into `de-CH` while the stand-in answers 503 for the middle one (`failItem`, more often than the app retries): the job finishes with *2 updated … 1 failed*, the failed result names HubSpot, and the articles before and after it are translated into German with the real API.
 3. The docs screenshots (`npm run docs:screenshots`) against the stand-in HubSpot and, with the same secret, the real Supertext API (without it the Supertext stand-in), as described under *Screenshots*. If the images differ from `docs/images/` and the screenshot step succeeded, they are uploaded, and on `main` a second job commits them straight to `main` ("Docs: regenerate screenshots"). There is no pull request to review, and the push, made with the workflow's own token, starts no other workflow.
 
 Triggers: weekly (Mondays 06:09 UTC), pushes to `main` that change the app, its tests or the workflow, pull requests that change `tests/e2e/` or the workflow, and by hand (*Actions → E2E → Run workflow*).
