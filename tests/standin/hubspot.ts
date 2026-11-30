@@ -45,6 +45,8 @@ export interface HubSpotStandin {
   edit(id: string, fields: Record<string, unknown>): void;
   /** Adds an item (a primary), as creating it in HubSpot would. */
   add(kind: Kind, item: Item): void;
+  /** Answers the next calls about an item with a status (503: HubSpot having a bad minute). */
+  failItem(id: string, status: number, times?: number): void;
 }
 
 const PATHS: [Kind, RegExp][] = [
@@ -70,6 +72,8 @@ export function createHubSpotStandin(): HubSpotStandin {
   let tokenCount = 0;
   const validTokens = new Set<string>();
   let refreshToken = 'standin-refresh';
+  /** Items that answer with a status for a while (failItem). */
+  const failing = new Map<string, { status: number; left: number }>();
   let kb = true;
   const granted = () => ['oauth', 'content', ...(kb ? KB_SCOPES : [])];
 
@@ -122,6 +126,9 @@ export function createHubSpotStandin(): HubSpotStandin {
     },
     items: (kind) => [...entries.values()].filter((e) => e.kind === kind).map((e) => view(e, 'draft')),
     expireTokens: () => validTokens.clear(),
+    failItem: (id, status, times = 1) => {
+      failing.set(id, { status, left: times });
+    },
     revoke: () => {
       refreshToken = 'revoked';
       validTokens.clear();
@@ -192,6 +199,14 @@ export function createHubSpotStandin(): HubSpotStandin {
         refreshToken = 'revoked';
         validTokens.clear();
         return new Response(null, { status: 204 });
+      }
+      // An item HubSpot refuses for a moment (failItem): the app must not lose the other items.
+      for (const [id, fail] of failing) {
+        if (!path.includes(id) || fail.left <= 0) continue;
+        fail.left--;
+        if (fail.left <= 0) failing.delete(id);
+        state.requests.push({ method: request.method, path });
+        return error(fail.status, 'HubSpot is temporarily unavailable.', 'SERVICE_UNAVAILABLE');
       }
       const match = PATHS.find(([, pattern]) => pattern.test(path));
       if (!match) return error(404, `Unknown path ${path}`, 'OBJECT_NOT_FOUND');

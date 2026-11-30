@@ -130,11 +130,16 @@ export const CONTENT_SECURITY_POLICY = [
   'report-to csp',
 ].join('; ');
 
-export function createApp(deps: AppDeps) {
+/**
+ * `built`: the services to use, for a caller that needs them too (server.ts: the install check's
+ * TokenManager). Building a second graph would give two TokenManagers with their own in-flight
+ * refreshes, which can refresh the same account twice at once.
+ */
+export function createApp(deps: AppDeps, built: ReturnType<typeof services> = services(deps)) {
   const { config, store } = deps;
   const app = new Hono();
   const sessions = new Sessions(config.sessionSecret || config.hubspotClientSecret || 'local-development-only');
-  const { oauth, hubspot, jobDeps, reporting, catalog } = services(deps);
+  const { oauth, hubspot, jobDeps, reporting, catalog } = built;
   /** Back-end requests that run the app's code: the reporter notices upgrades and changed keys (in the background). */
   const onRequest = (account: Account) => void reporting.inBackground(account, 'onRequest');
   const hasKey = (account: Account) => Boolean(account.apiKey || serverApiKey(config, account.accountId, usesClassicApi(config, account)));
@@ -150,6 +155,14 @@ export function createApp(deps: AppDeps) {
   /** The OAuth state (only for /oauth) and the interface language: the page's script reads neither. */
   const stateCookieOptions = { path: '/oauth', httpOnly: true, sameSite: 'Lax', secure } as const;
   const localeCookieOptions = { path: '/', httpOnly: true, sameSite: 'Lax', secure } as const;
+  /**
+   * Before 1.6 the language cookie was the plain `st_locale`, which a browser keeps alongside
+   * `__Host-st_locale` (same path) and sends first. Deleting the prefixed one would leave the old
+   * value in charge for ever, so every write of the language also drops the cookie from before.
+   */
+  const dropLegacyLocaleCookie = (c: Context) => {
+    if (secure) deleteCookie(c, 'st_locale', localeCookieOptions);
+  };
   // Links into HubSpot's editor go to app.hubspot.com, also when the install page is a stand-in.
   const editorBase = /^https:\/\/app(-[a-z0-9]+)?\.hubspot\.com$/.test(config.hubspotAppBase) ? config.hubspotAppBase : 'https://app.hubspot.com';
 
@@ -163,8 +176,9 @@ export function createApp(deps: AppDeps) {
     c.header('Permissions-Policy', PERMISSIONS_POLICY);
     // Browsers that saw the app over HTTPS never use plain HTTP for it again (for a year).
     if (secure) c.header('Strict-Transport-Security', 'max-age=31536000');
-    // Pages show the account's live state: never from a cache (static files set their own, see server.ts).
-    if (!c.req.path.startsWith('/static/')) c.header('Cache-Control', 'no-cache, private');
+    // Pages show the account's live state: never from a cache (static files set their own, see
+    // server.ts; a route that sets its own, like security.txt, keeps it).
+    if (!c.req.path.startsWith('/static/') && !c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-cache, private');
   });
 
   // Request bodies: 1 MB, except the import (its own limit, MAX_UPLOAD_BYTES).
@@ -180,6 +194,16 @@ export function createApp(deps: AppDeps) {
     const lang = c.req.query('lang');
     if (lang && /^(en|de|fr|it)$/.test(lang)) {
       setCookie(c, localeCookieName, lang, { ...localeCookieOptions, maxAge: 365 * 86400 });
+      dropLegacyLocaleCookie(c);
+    } else if (secure) {
+      // First request after the update: keep the language this browser chose before, under the new name.
+      const legacy = getCookie(c, 'st_locale');
+      if (legacy) {
+        if (/^(en|de|fr|it)$/.test(legacy) && !getCookie(c, localeCookieName)) {
+          setCookie(c, localeCookieName, legacy, { ...localeCookieOptions, maxAge: 365 * 86400 });
+        }
+        dropLegacyLocaleCookie(c);
+      }
     }
     await next();
   });
@@ -404,12 +428,14 @@ export function createApp(deps: AppDeps) {
     const kind = typeof body.kind === 'string' && isKind(body.kind) ? body.kind : undefined;
     // `itemIds` (a batch), or `itemId` (one item, as before 1.4).
     const requested = Array.isArray(body.itemIds) ? body.itemIds : body.itemId !== undefined ? [body.itemId] : [];
-    const itemIds = [...new Set(requested.filter((id): id is string => typeof id === 'string' && /^[\w-]{1,40}$/.test(id)))];
-    if (!kind || itemIds.length === 0 || itemIds.length !== requested.length || languages.length === 0) {
+    // Refuse an ID that isn't one; duplicates are dropped (JobRequest.itemIds), not an error.
+    const valid = requested.filter((id): id is string => typeof id === 'string' && /^[\w-]{1,40}$/.test(id));
+    const itemIds = [...new Set(valid)];
+    if (!kind || itemIds.length === 0 || valid.length !== requested.length || languages.length === 0) {
       return c.json({ error: { message: 'Select an item and at least one language.', code: 'select' } }, 400);
     }
     if (itemIds.length > MAX_BATCH) {
-      return c.json({ error: errorInfo(new LocalizedError(`Select at most ${MAX_BATCH} items.`, 'tooMany')) }, 400);
+      return c.json({ error: errorInfo(new LocalizedError(`Select at most ${MAX_BATCH} items.`, 'tooMany', { max: MAX_BATCH })) }, 400);
     }
     if (kind === 'kb-article' && !knowledgeBase(account)) {
       return c.json({ error: { message: 'The knowledge base is not connected.', code: 'hubspotForbidden' } }, 400);
@@ -551,6 +577,10 @@ export function createApp(deps: AppDeps) {
         includeChanged: form.get('includeChanged') === '1',
         overwrite: form.get('overwrite') === '1',
       });
+      // The Translate page's list caches the versions each item has: an import changes them.
+      for (const kind of new Set(results.map((r) => r.kind).filter((kind): kind is Kind => Boolean(kind)))) {
+        catalog.forget(session.account.accountId, kind);
+      }
       return importPage(c, session, { results });
     } catch (error) {
       if (!(error instanceof LocalizedError)) console.error('Supertext: import failed', error);
@@ -671,21 +701,29 @@ export function createApp(deps: AppDeps) {
     const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
     const pageNumber = Math.min(pages, Math.max(1, Number(c.req.query('page')) || 1));
     const rows = filtered.slice((pageNumber - 1) * PER_PAGE, pageNumber * PER_PAGE);
-    // The versions' titles, one read per version shown.
+    // The versions' titles: two reads per version shown (up to PER_PAGE of them), a few at a time.
+    // Not all at once: a translation running in the background needs the account's HubSpot rate limit too.
+    const TITLE_READERS = 6;
     const titles = new Map<string, string | undefined>();
     const client = hubspot(account);
-    for (const row of rows) {
-      const key = `${row.kind}:${row.itemId}`;
-      if (titles.has(key)) continue;
-      try {
-        // The draft's name: the translated one, also before the version is published.
-        const item = await getItem(client, row.kind, row.itemId);
-        titles.set(key, item ? summary(row.kind, await getDraft(client, row.kind, row.itemId)).name : undefined);
-      } catch (error) {
-        console.warn('Images: item not read:', error instanceof Error ? error.message : error);
-        titles.set(key, row.itemId);
-      }
-    }
+    const pending = new Map<string, { kind: Kind; itemId: string }>();
+    for (const row of rows) pending.set(`${row.kind}:${row.itemId}`, { kind: row.kind, itemId: row.itemId });
+    const queue = [...pending];
+    await Promise.all(
+      Array.from({ length: Math.min(TITLE_READERS, queue.length) }, async () => {
+        for (let next = queue.shift(); next; next = queue.shift()) {
+          const [key, { kind, itemId }] = next;
+          try {
+            // The draft's name: the translated one, also before the version is published.
+            const item = await getItem(client, kind, itemId);
+            titles.set(key, item ? summary(kind, await getDraft(client, kind, itemId)).name : undefined);
+          } catch (error) {
+            console.warn('Images: item not read:', error instanceof Error ? error.message : error);
+            titles.set(key, itemId);
+          }
+        }
+      }),
+    );
     return c.html(
       page(
         ImagesPage({
@@ -809,7 +847,11 @@ export function createApp(deps: AppDeps) {
 
     const apiKey = field('apiKey').trim();
     account.classicApi = field('classicApi') === '1';
-    if (field('removeKey') === '1') account.apiKey = '';
+    // Removing the key also removes one that can't be decrypted (saveAccount keeps that otherwise).
+    if (field('removeKey') === '1') {
+      account.apiKey = '';
+      account.apiKeyUnreadable = false;
+    }
     if (apiKey) account.apiKey = apiKey;
     const tone = field('tone');
     account.tone = tone === 'more' || tone === 'less' ? tone : 'default';
@@ -843,8 +885,10 @@ export function createApp(deps: AppDeps) {
     const uiLanguage = field('uiLanguage');
     if (/^(en|de|fr|it)$/.test(uiLanguage)) {
       setCookie(c, localeCookieName, uiLanguage, { ...localeCookieOptions, maxAge: 365 * 86400 });
+      dropLegacyLocaleCookie(c);
     } else if (uiLanguage === 'auto') {
       deleteCookie(c, localeCookieName, localeCookieOptions);
+      dropLegacyLocaleCookie(c);
     }
 
     await store.saveAccount(account);

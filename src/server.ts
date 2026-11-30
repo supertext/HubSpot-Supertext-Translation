@@ -34,9 +34,12 @@ async function main() {
     console.warn('Supertext: APP_ENCRYPTION_KEY is not set; stored tokens and API keys are encrypted with a key derived from the client secret. Set it to a long random value: the stored secrets are re-encrypted with it on the next start.');
   }
 
-  const app = createApp({ config, store });
+  // One service graph for the app and the install check: one TokenManager, so a forced refresh
+  // never races a user's request for the same account.
+  const shared = services({ config, store });
+  const app = createApp({ config, store }, shared);
   // Uninstalls in HubSpot: noticed within a day, data deleted 30 days later (hubspot/installs.ts).
-  if (config.hubspotClientId && config.hubspotClientSecret) scheduleInstallChecks({ store, tokens: services({ config, store }).tokens });
+  if (config.hubspotClientId && config.hubspotClientSecret) scheduleInstallChecks({ store, tokens: shared.tokens });
   const root = new URL('../public/', import.meta.url).pathname;
   // Versioned addresses (?v=<content hash>, see views/layout.tsx) can be cached for good; others are revalidated.
   app.use('/static/*', async (c, next) => {

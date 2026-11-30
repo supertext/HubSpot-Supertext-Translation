@@ -280,7 +280,7 @@ export const en = {
   'error.sameLanguage': 'This is the language of the item itself.',
   'error.interrupted': 'The app restarted during the translation. Start it again; finished languages are kept.',
   'error.session': 'Your session has expired. Connect HubSpot again.',
-  'error.tooMany': 'Select at most 50 items at a time.',
+  'error.tooMany': 'Select at most {max} items at a time.',
   'error.tooManyRequests': 'Too many requests. Please wait a minute and try again.',
   'error.kbPublishScope': 'To publish knowledge base articles, connect HubSpot again and allow publishing.',
   'error.select': 'Select an item and at least one language.',

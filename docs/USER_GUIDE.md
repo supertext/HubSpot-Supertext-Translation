@@ -27,6 +27,10 @@ Marketing emails work the same way; each language gets its own copy of the email
 
 ![Marketing emails: the Autumn newsletter translated into Italian (Switzerland), French (Switzerland) and German (Switzerland), three new versions, and the About us page under Recent translations](images/email-results.png)
 
+The app's pages are in English, German, French or Italian, in your browser's language unless you choose another one under **Settings → Interface language** (for this browser only). They work on a phone too: on a small screen the list of content scrolls sideways to show all your languages.
+
+![The translate page in German: Blogbeiträge, the post How we roast our cocoa beans selected, Sprachen auswählen and the button In 3 Sprachen mit Supertext übersetzen](images/translate-page-de.png)
+
 ## History
 
 The **History** tab lists every translation started in the app, newest first, 50 per page: when, what (an item, or *About us and 4 more* for a batch), the kind, the languages and the outcome. Filter by kind of content, or show only translations **With failures** or still **Running**. Each translation shows who started it (*Started by …*, from translations made with version 1.5 on). Click a name to see its result per item and language, with *Open in HubSpot* links. The Translate page shows the last five under *Recent translations*, with a link to *All translations*, and its result box shows the latest translation of the tab you have open.
@@ -51,10 +55,6 @@ The list shows 50 items per page, the most recently changed first, with **Previo
 - **Languages missing** shows only items that don't have a version in every one of your languages yet: the ones still to translate. **All languages done** shows the others.
 
 The app loads the list from HubSpot once and keeps it for a minute, so searching and paging are quick. After a translation it is loaded again; for changes made in HubSpot just now, click **Reload the list**. It lists up to 5,000 items per kind (the most recently changed); older ones are not shown.
-
-The app's pages are in English, German, French or Italian, in your browser's language unless you choose another one under **Settings → Interface language** (for this browser only). They work on a phone too: on a small screen the list of content scrolls sideways to show all your languages.
-
-![The translate page in German: Blogbeiträge, the post How we roast our cocoa beans selected, Sprachen auswählen and the button In 3 Sprachen mit Supertext übersetzen](images/translate-page-de.png)
 
 ## Export for translation and import a translated file
 

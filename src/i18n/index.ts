@@ -33,7 +33,10 @@ export function resolveLocale(...candidates: (string | null | undefined)[]): Loc
 /** The `lang` query parameter, the language cookie, then Accept-Language. */
 export function localeFromRequest(request: Request): Locale {
   const param = new URL(request.url).searchParams.get('lang');
-  const cookie = /(?:^|;\s*)(?:__Host-)?st_locale=([a-z]{2})/.exec(request.headers.get('cookie') ?? '')?.[1];
+  // The prefixed name wins: a browser that still has the plain cookie from before 1.6 sends it
+  // first, and its stale value must not override the language chosen since (app.ts drops it).
+  const cookies = request.headers.get('cookie') ?? '';
+  const cookie = /(?:^|;\s*)__Host-st_locale=([a-z]{2})/.exec(cookies)?.[1] ?? /(?:^|;\s*)st_locale=([a-z]{2})/.exec(cookies)?.[1];
   const accepted = (request.headers.get('accept-language') ?? '').split(',').map((part) => part.split(';')[0]);
   return resolveLocale(param, cookie, ...accepted);
 }

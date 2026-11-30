@@ -171,7 +171,8 @@ check('settings: Test connection against the real API', (await page.locator('#te
 await page.screenshot({ path: `${artifacts}settings.png`, fullPage: true });
 
 // --- Translating on the Translate page ------------------------------------------------------
-async function translate(label: string, kind: Kind, id: string | string[], languages: string[], overwrite: boolean, expect: string): Promise<void> {
+/** `failed`: how many results are expected to fail (an item the stand-in refuses on purpose). */
+async function translate(label: string, kind: Kind, id: string | string[], languages: string[], overwrite: boolean, expect: string, failed = 0): Promise<void> {
   const ids = Array.isArray(id) ? id : [id];
   const tag = `${label}: ${kind} ${ids.join('+')}`;
   await page.goto(`${appUrl}/?kind=${kind}&lang=en`);
@@ -195,11 +196,10 @@ async function translate(label: string, kind: Kind, id: string | string[], langu
   console.log(`${tag}: ${Math.round((Date.now() - started) / 1000)} s`);
   const summary = ((await page.locator('.job .notice').first().textContent()) ?? '').replace(/\s+/g, ' ').trim();
   check(`${tag}: ${expect}`, summary === expect, summary);
-  const errors = [
-    ...(await page.locator('main .notice.error').allTextContents()),
-    ...(await page.locator('.job .result.failed').allTextContents()),
-  ].map((e) => e.replace(/\s+/g, ' ').trim());
+  const errors = (await page.locator('main .notice.error').allTextContents()).map((e) => e.replace(/\s+/g, ' ').trim());
   check(`${tag}: no error shown`, errors.length === 0, errors.join(' | '));
+  const failures = (await page.locator('.job .result.failed').allTextContents()).map((e) => e.replace(/\s+/g, ' ').trim());
+  check(`${tag}: ${failed} result(s) failed`, failures.length === failed, failures.join(' | '));
 }
 
 /** The language versions of an item: variants of its group, or (emails) its clones. */
@@ -340,6 +340,21 @@ for (const item of again) {
   }
 }
 
+// --- A batch goes on after an item HubSpot refuses: the articles again, the middle one failing --
+// HubSpot answers 503 for article 502 while the batch loads it (more often than the app retries):
+// 502 fails on its own, and 501 and 503 are still translated with the real API.
+const [kbFirst, kbFailing, kbLast] = ['501', '502', '503'];
+hubspot.failItem(kbFailing, 503, 5);
+await translate('failed-item', 'kb-article', [kbFirst, kbFailing, kbLast], ['de-ch'], true, 'Done: 0 created, 2 updated, 0 kept, 1 failed.', 1);
+hubspot.failItem(kbFailing, 503, 0);
+check('failed-item: the failed result names HubSpot', ((await page.locator('.job .result.failed').first().textContent()) ?? '').includes('HubSpot'));
+check('failed-item: the articles before and after it were translated', (await page.locator('.job .result.updated').count()) === 2);
+for (const id of [kbFirst, kbLast]) {
+  const version = hubspot.draft(firstIds.get(`${id}:de-ch`) ?? '');
+  const text = version ? [...texts('kb-article', version).values()].map(plain).join(' ') : '';
+  check(`failed-item: article ${id} → de-CH is German`, score(text, 'de') > score(text, 'fr'), text.slice(0, 60));
+}
+
 // --- Publish translations right away (off by default): the blog post again, now published -----
 await page.goto(`${appUrl}/settings?lang=en`);
 check('settings: Publish translations right away is off by default', !(await page.locator('input[name="publishTranslations"]').isChecked()));
@@ -358,7 +373,7 @@ for (const lang of post.languages) {
 // --- History: every job of this run, each opening its results ---------------------------------
 await page.goto(`${appUrl}/history?lang=en`);
 const historyRows = await page.locator('.history-table a[href^="/history/"]').count();
-check('history: every translation of this run is listed', historyRows === ITEMS.length + 2, `${historyRows} rows`);
+check('history: every translation of this run is listed', historyRows === ITEMS.length + 3, `${historyRows} rows`);
 await page.locator('.history-table a[href^="/history/"]').first().click();
 await page.locator('.job').waitFor();
 check('history: the latest translation opens with its results', (await page.locator('.job h2').textContent())?.includes('How we roast our cocoa beans') ?? false, (await page.locator('.job h2').textContent()) ?? '');

@@ -98,7 +98,8 @@ export function summary(kind: Kind, item: Item): ContentSummary {
     state: itemState(item),
     translations: hasVariants(kind) ? translationMap(item.translations, str(item.id)) : {},
     isVariant: Boolean(primary) && primary !== str(item.id),
-    slug: str(item.slug) || undefined,
+    // Pages and posts have a slug, knowledge base articles a path (search matches either).
+    slug: str(item.slug) || str(item.path) || undefined,
     updatedAt: str(item.updated || item.updatedAt) || undefined,
   };
 }

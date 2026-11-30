@@ -129,6 +129,7 @@ export class PostgresStore implements Store {
       refreshToken: this.secrets.decrypt(row.refresh_token),
       tokenExpiresAt: Number(row.token_expires_at) || 0,
       apiKey: this.secrets.decrypt(row.api_key),
+      ...(this.secrets.unreadable(row.api_key) ? { apiKeyUnreadable: true } : {}),
     };
   }
 
@@ -141,13 +142,16 @@ export class PostgresStore implements Store {
     // Tokens are written only by saveTokens and the reporter's state only by saveReporterState:
     // a settings save that started before a token refresh or a background report finished must
     // not put back older values.
-    const { accessToken: _a, refreshToken: _r, tokenExpiresAt: _e, apiKey, reporter: _reporter, disconnectedAt: _d, ...data } = account;
+    // A stored key no configured encryption key opens reads as '': writing that back would erase
+    // what APP_ENCRYPTION_KEY_PREVIOUS could still recover, so it stays unless a new key replaces it.
+    const { accessToken: _a, refreshToken: _r, tokenExpiresAt: _e, apiKey, apiKeyUnreadable, reporter: _reporter, disconnectedAt: _d, unreadableSince: _u, ...data } = account;
+    const keepStoredKey = Boolean(apiKeyUnreadable) && !apiKey;
     await this.pool.query(
       `INSERT INTO accounts (account_id, api_key, data, updated_at) VALUES ($1, $2, $3, now())
-       ON CONFLICT (account_id) DO UPDATE SET api_key = $2,
-         data = $3::jsonb || jsonb_strip_nulls(jsonb_build_object('reporter', accounts.data->'reporter', 'disconnectedAt', accounts.data->'disconnectedAt')),
+       ON CONFLICT (account_id) DO UPDATE SET api_key = CASE WHEN $4::boolean THEN accounts.api_key ELSE $2 END,
+         data = $3::jsonb || jsonb_strip_nulls(jsonb_build_object('reporter', accounts.data->'reporter', 'disconnectedAt', accounts.data->'disconnectedAt', 'unreadableSince', accounts.data->'unreadableSince')),
          updated_at = now()`,
-      [account.accountId, this.secrets.encrypt(apiKey), data],
+      [account.accountId, this.secrets.encrypt(apiKey), data, keepStoredKey],
     );
   }
 
@@ -170,12 +174,28 @@ export class PostgresStore implements Store {
   }
 
   async accountStates() {
-    const { rows } = await this.pool.query("SELECT account_id, refresh_token, data->>'disconnectedAt' AS disconnected_at FROM accounts");
-    return rows.map((row) => ({
-      accountId: String(row.account_id),
-      connected: this.secrets.decrypt(String(row.refresh_token ?? '')) !== '',
-      ...(row.disconnected_at ? { disconnectedAt: String(row.disconnected_at) } : {}),
-    }));
+    const { rows } = await this.pool.query("SELECT account_id, refresh_token, data->>'disconnectedAt' AS disconnected_at, data->>'unreadableSince' AS unreadable_since FROM accounts");
+    return rows.map((row) => {
+      const stored = String(row.refresh_token ?? '');
+      // A token no key opens must not read as "no token": installs.ts would erase it.
+      const unreadable = this.secrets.unreadable(stored);
+      return {
+        accountId: String(row.account_id),
+        connected: !unreadable && this.secrets.decrypt(stored) !== '',
+        ...(unreadable ? { unreadable: true } : {}),
+        ...(row.disconnected_at ? { disconnectedAt: String(row.disconnected_at) } : {}),
+        ...(row.unreadable_since ? { unreadableSince: String(row.unreadable_since) } : {}),
+      };
+    });
+  }
+
+  async setUnreadableSince(accountId: string, at: string | null) {
+    await this.pool.query(
+      `UPDATE accounts SET data = CASE WHEN $2::text IS NULL THEN data - 'unreadableSince'
+                                       ELSE jsonb_set(data, '{unreadableSince}', to_jsonb($2::text), true) END
+       WHERE account_id = $1`,
+      [accountId, at],
+    );
   }
 
   async saveReporterState(accountId: string, state: ReporterState) {

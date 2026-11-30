@@ -271,7 +271,7 @@ export const fr: Messages = {
   'error.sameLanguage': 'C’est la langue du contenu lui-même.',
   'error.interrupted': 'L’app a redémarré pendant la traduction. Relancez-la ; les langues terminées sont conservées.',
   'error.session': 'Votre session a expiré. Connectez HubSpot à nouveau.',
-  'error.tooMany': 'Sélectionnez au plus 50 contenus à la fois.',
+  'error.tooMany': 'Sélectionnez au plus {max} contenus à la fois.',
   'error.tooManyRequests': 'Trop de requêtes. Veuillez patienter une minute et réessayer.',
   'error.kbPublishScope': 'Pour publier les articles de la base de connaissances, connectez de nouveau HubSpot et autorisez la publication.',
   'error.select': 'Sélectionnez un contenu et au moins une langue.',

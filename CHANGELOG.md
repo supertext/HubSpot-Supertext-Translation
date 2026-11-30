@@ -4,6 +4,16 @@ All notable changes to Supertext Translation for HubSpot.
 
 ## Unreleased
 
+- Fixed: changing `APP_ENCRYPTION_KEY` without `APP_ENCRYPTION_KEY_PREVIOUS` erased every account's HubSpot tokens a minute after the start (and their data 30 days later), although the stored values were kept for the key to be configured. Tokens no key opens are now left alone, and the daily check says which variable brings them back. The account's Supertext API key is kept the same way: saving Settings without entering a key, or connecting HubSpot again, no longer overwrites a stored key that can't be decrypted. If the key never comes back, such accounts are deleted after 90 days instead of 30 (see the developer guide, *Hosting*).
+- Fixed: over HTTPS the interface language was stuck at the one chosen before 1.6: the browser still has the cookie from before the rename and sends it first, so *Automatic* and every other choice had no effect. The language chosen before is kept, under the new name.
+- Fixed: a batch stopped at the item HubSpot refused for a moment (a 404, 429 or 5xx): the items after it were never translated, although an item that fails isn't supposed to stop the others. Only an error that makes everything fail (no API key, HubSpot unreachable, the credit used up) still stops a batch.
+- Fixed: a failed note of a translation's images deleted the language version it had just made, after it was translated and paid for. Such a failure is now only logged, like the one for links.
+- Fixed: the Translate page kept showing *Not translated* for up to a minute after importing a translated file.
+- Fixed: searching the Translate page by address found no knowledge base article (an article's address is its path).
+- Fixed: translating the same item twice in one request was refused with *Select an item and at least one language* instead of translating it once.
+- Changed: the *Images* list reads the titles of the versions it shows six at a time instead of one after the other, so the page is quicker and leaves a running translation its share of HubSpot's rate limit.
+- Changed: `/.well-known/security.txt` may be cached for a day again (every page is still `no-cache, private`); lists of items are dropped from memory once they are a minute old; one HubSpot token manager for the app and the daily install check, so an account's token is never refreshed twice at once.
+
 ## 1.6.0 — 2026-11-30
 
 - Added: **Supertext's platform API**, as an option. The new **Classic API** checkbox next to the API key is ticked by default, so nothing changes. Untick it to translate through Supertext's new platform API with a workspace key (`st_live_…`): texts go to Supertext directly instead of as a document. It doesn't keep links and lists as reliably as the classic API yet, so check its translations before publishing. *Test connection* checks the key against the API the checkbox chooses, also before saving. Supertext SDK 0.8.0. New messages: *Your Supertext credit is used up* and *Supertext refused the request*. *Translation review* works with the Classic API only for now; with the platform API those languages are translated directly. Server keys: `SUPERTEXT_API_KEY_V2` next to `SUPERTEXT_API_KEY`.

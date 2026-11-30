@@ -21,6 +21,12 @@ export interface Account {
   /** The account's own Supertext API key ('' = the server's, if SUPERTEXT_API_KEY_ACCOUNT is this account). */
   apiKey: string;
   /**
+   * Read only, never stored: the database holds a Supertext API key that no configured encryption
+   * key opens, so `apiKey` reads as ''. Saving the account then keeps the stored value, unless a
+   * new key was entered or the key was removed on purpose (set this to false). Secrets.unreadable.
+   */
+  apiKeyUnreadable?: boolean;
+  /**
    * *Classic API*: true = Supertext's API v1 (the key from supertext.com → Integrations → API),
    * false = the platform API (API v2, a workspace key `st_live_…`). Unset (accounts from before
    * the setting) = checked, see `usesClassicApi` in config.ts.
@@ -68,6 +74,12 @@ export interface Account {
    * DELETE_AFTER_DAYS later (hubspot/installs.ts).
    */
   disconnectedAt?: string;
+  /**
+   * When the daily check first found tokens no configured encryption key opens; unset otherwise.
+   * Written only by `Store.setUnreadableSince`. The account's data is deleted
+   * DELETE_UNREADABLE_AFTER_DAYS later unless the key is configured again (hubspot/installs.ts).
+   */
+  unreadableSince?: string;
   /**
    * Sessions are valid only with this epoch (auth/session.ts); set when the account first
    * connects. Deleting the account (Disconnect) ends every session.
@@ -186,8 +198,14 @@ export interface Store {
    * `disconnectedAt` (the first time), new tokens clear it.
    */
   saveTokens(accountId: string, tokens: Tokens | null): Promise<void>;
-  /** Every account: whether it has tokens, and since when it hasn't (hubspot/installs.ts). */
-  accountStates(): Promise<{ accountId: string; connected: boolean; disconnectedAt?: string }[]>;
+  /**
+   * Every account: whether it has tokens, and since when it hasn't (hubspot/installs.ts).
+   * `unreadable`: it has tokens, but no configured encryption key opens them, so it is neither
+   * connected nor safe to treat as disconnected (Secrets.unreadable).
+   */
+  accountStates(): Promise<{ accountId: string; connected: boolean; unreadable?: boolean; unreadableSince?: string; disconnectedAt?: string }[]>;
+  /** Starts (an ISO date) or clears (null) the clock for an account whose tokens no key opens. */
+  setUnreadableSince(accountId: string, at: string | null): Promise<void>;
   /** Stores only the reporter's state, so a report finishing late never overwrites newer settings. */
   saveReporterState(accountId: string, state: ReporterState): Promise<void>;
   /** Forgets everything about the account: settings, tokens, translations, jobs. */
@@ -290,33 +308,46 @@ export class Secrets {
 
   decrypt(value: string): string {
     if (!value) return '';
+    const opened = this.open(value);
+    if (opened.ok) return opened.plain;
+    console.error(opened.why);
+    return '';
+  }
+
+  /**
+   * Whether a stored value holds something but no configured key opens it. Such a value is kept as
+   * it is (it may open again once its key is configured), so callers must not mistake it for an
+   * empty one and overwrite or delete it: `decrypt` reads both as ''.
+   */
+  unreadable(value: string): boolean {
+    return Boolean(value) && !this.open(value).ok;
+  }
+
+  /** Decrypts without logging: the caller decides whether an unreadable value is worth a line. */
+  private open(value: string): { ok: true; plain: string } | { ok: false; why: string } {
     const parts = value.split(':');
     // v1 (before key IDs): iv, tag, data; try every key.
     const [version] = parts;
     const [keyId, iv, tag, data] = version === 'v2' ? parts.slice(1) : version === 'v1' ? ['', ...parts.slice(1)] : [];
-    if (!iv || !tag || !data) {
-      console.error('Supertext: a stored secret has an unknown format; it is ignored.');
-      return '';
-    }
+    if (!iv || !tag || !data) return { ok: false, why: 'Supertext: a stored secret has an unknown format; it is ignored.' };
     // A shortened tag would make forgeries easier: only full 16-byte tags are accepted.
     if (Buffer.from(tag, 'base64').length !== TAG_BYTES) {
-      console.error('Supertext: a stored secret has a shortened authentication tag; it is ignored.');
-      return '';
+      return { ok: false, why: 'Supertext: a stored secret has a shortened authentication tag; it is ignored.' };
     }
     const candidates = keyId ? this.keys.filter((k) => k.id === keyId) : this.keys;
     for (const { key } of candidates) {
       try {
         const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'), { authTagLength: TAG_BYTES });
         decipher.setAuthTag(Buffer.from(tag, 'base64'));
-        return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8');
+        return { ok: true, plain: Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8') };
       } catch {
         // the next key
       }
     }
-    console.error(
-      `Supertext: a stored secret could not be decrypted${keyId ? ` (key ${keyId} is not configured)` : ''}: set APP_ENCRYPTION_KEY_PREVIOUS to the key it was stored with.`,
-    );
-    return '';
+    return {
+      ok: false,
+      why: `Supertext: a stored secret could not be decrypted${keyId ? ` (key ${keyId} is not configured)` : ''}: set APP_ENCRYPTION_KEY_PREVIOUS to the key it was stored with.`,
+    };
   }
 }
 
@@ -343,6 +374,7 @@ export class MemoryStore implements Store {
       tokenExpiresAt: stored?.tokenExpiresAt ?? 0,
       reporter: stored?.reporter ?? null,
       disconnectedAt: stored?.disconnectedAt,
+      unreadableSince: stored?.unreadableSince,
     });
   }
 
@@ -361,7 +393,15 @@ export class MemoryStore implements Store {
       accountId: a.accountId,
       connected: Boolean(a.refreshToken),
       ...(a.disconnectedAt ? { disconnectedAt: a.disconnectedAt } : {}),
+      ...(a.unreadableSince ? { unreadableSince: a.unreadableSince } : {}),
     }));
+  }
+
+  async setUnreadableSince(accountId: string, at: string | null) {
+    const account = this.accounts.get(accountId);
+    if (!account) return;
+    if (at) account.unreadableSince = at;
+    else delete account.unreadableSince;
   }
 
   async saveReporterState(accountId: string, state: ReporterState) {
