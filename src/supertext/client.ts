@@ -7,6 +7,7 @@
 
 import { LocalizedError, type MessageParams } from '../i18n/error.js';
 import { SupertextClient as SdkClient, SupertextError as SdkError, type ApiKeyCheck, type FetchLike } from 'supertext-sdk/v1';
+import { SupertextClient as SdkClientV2, SupertextError as SdkErrorV2 } from 'supertext-sdk/v2';
 import { VERSION } from '../version.js';
 
 export { retryDelayMs } from 'supertext-sdk/v1';
@@ -19,11 +20,19 @@ export type Politeness = 'default' | 'more' | 'less';
 
 export interface ClientOptions {
   apiKey: string;
-  /** Default: the live API (https://api.supertext.com/v1/). Points at a stand-in in tests. */
-  endpoint?: string;
   /**
-   * The review service for languages with *Translation review* on (see `forReview`).
-   * '' or the same URL as `endpoint` = no review client.
+   * *Classic API* (Settings → Supertext API key): true = Supertext's API v1 (`Supertext-Auth-Key`,
+   * https://api.supertext.com/v1/); false = Supertext's platform API (API v2, workspace keys
+   * `st_live_…` sent as `Bearer`, https://api-platform.supertext.com/v1/).
+   */
+  classic: boolean;
+  /** API v1 base URL. Default: the live API (https://api.supertext.com/v1/). Points at a stand-in in tests. */
+  endpoint?: string;
+  /** API v2 base URL. Default: the live platform API (https://api-platform.supertext.com/v1/). */
+  endpointV2?: string;
+  /**
+   * The review service for languages with *Translation review* on (see `forReview`); it speaks
+   * API v1, so it is used only with the Classic API. '' or the same URL as `endpoint` = no review client.
    */
   reviewEndpoint?: string;
   pollIntervalMs?: number;
@@ -55,10 +64,11 @@ export class SupertextError extends LocalizedError {
 }
 
 const DEFAULT_ENDPOINT = 'https://api.supertext.com/v1/';
+const DEFAULT_ENDPOINT_V2 = 'https://api-platform.supertext.com/v1/';
 const sameUrl = (a: string, b: string) => a.trim().replace(/\/+$/, '') === b.trim().replace(/\/+$/, '');
 
 export class SupertextClient {
-  private readonly client: SdkClient;
+  private readonly client: SdkClient | SdkClientV2;
   private readonly options: ClientOptions;
   private reviewClient?: SupertextClient;
 
@@ -67,19 +77,26 @@ export class SupertextClient {
       throw new SupertextError('No Supertext API key configured.', 'noApiKey');
     }
     this.options = options;
-    this.client = new SdkClient(options.apiKey, {
-      baseUrl: options.endpoint || undefined,
+    const common = {
       pollIntervalMs: options.pollIntervalMs,
       timeoutMs: options.pollTimeoutMs,
       userAgent: USER_AGENT,
       fetch: options.fetch as FetchLike | undefined,
       sleep: options.sleep,
-    });
+    };
+    this.client = options.classic
+      ? new SdkClient(options.apiKey, { ...common, baseUrl: options.endpoint || undefined })
+      : new SdkClientV2(options.apiKey, { ...common, baseUrl: options.endpointV2 || undefined });
   }
 
   /** The base URL this client sends to. */
   get endpoint(): string {
-    return this.options.endpoint || DEFAULT_ENDPOINT;
+    return this.options.classic ? this.options.endpoint || DEFAULT_ENDPOINT : this.options.endpointV2 || DEFAULT_ENDPOINT_V2;
+  }
+
+  /** Classic API (v1) or the platform API (v2). */
+  get classic(): boolean {
+    return this.options.classic;
   }
 
   /**
@@ -90,7 +107,8 @@ export class SupertextClient {
    */
   forReview(review: boolean): SupertextClient {
     const reviewUrl = this.options.reviewEndpoint?.trim() ?? '';
-    if (!review || !reviewUrl || sameUrl(reviewUrl, this.endpoint)) return this;
+    // The review service speaks API v1 only (for now): with the platform API, translations go directly to Supertext.
+    if (!review || !this.options.classic || !reviewUrl || sameUrl(reviewUrl, this.endpoint)) return this;
     this.reviewClient ??= new SupertextClient({ ...this.options, endpoint: reviewUrl, reviewEndpoint: '' });
     return this.reviewClient;
   }
@@ -130,8 +148,9 @@ export class SupertextClient {
 const KEY_LINKS =
   'No Supertext account yet? Create one at https://www.supertext.com/person/en/account/signin. Generate your API key at https://www.supertext.com/en/integrations/api (requires the Admin role).';
 
-/** The SDK's error codes (shared by all Supertext SDKs) → the app's error codes and English messages. */
+/** The SDK's error codes (shared by all Supertext SDKs, v1 and v2) → the app's error codes and English messages. */
 export function fromSdk(error: unknown): unknown {
+  if (error instanceof SdkErrorV2) return fromSdkV2(error);
   if (!(error instanceof SdkError)) return error;
   const { status, detail } = error;
   const make = (code: string, english: string, params: MessageParams = {}, keepDetail = true) =>
@@ -188,6 +207,50 @@ export function fromSdk(error: unknown): unknown {
       return make('fileDeleted', 'The Supertext file was deleted before it could be downloaded.');
     case 'no_file_id':
       return make('noFileId', 'Supertext did not return a file id.');
+    case 'incomplete_response':
+      return make('incomplete', 'Supertext returned an incomplete translation; nothing was saved for this language.', {}, false);
+    default:
+      return make('http', `Supertext answered with HTTP ${status ?? '?'}.`, { status: status ?? '?' });
+  }
+}
+
+/** API v2's error codes (spec/v2/errors.json in the SDK) → the app's error codes and English messages. */
+function fromSdkV2(error: SdkErrorV2): unknown {
+  const { status, detail } = error;
+  const make = (code: string, english: string, params: MessageParams = {}, keepDetail = true) =>
+    new SupertextError(keepDetail && detail ? `${english} (${detail})` : english, code, {
+      params,
+      status,
+      detail: keepDetail ? detail : undefined,
+    });
+  switch (error.code) {
+    case 'missing_api_key':
+      return make('noApiKey', `No Supertext API key configured. ${KEY_LINKS}`, {}, false);
+    case 'authentication_failure':
+      return make('auth', `Authentication failed. Please check the Supertext API key. ${KEY_LINKS}`);
+    case 'insufficient_credit':
+      return make('insufficientCredit', 'Your Supertext credit is used up. Please top up your Supertext account.');
+    case 'invalid_request':
+      return make('invalidRequest', 'Supertext refused the request. Check the Supertext codes and the form of address under Settings.');
+    case 'unsupported_language':
+      // Only a blank code (nothing sent); languages are resolved before (translation/languages.ts).
+      return make('languagePairUnknown', "Supertext doesn't translate into this language.", {}, false);
+    case 'too_many_requests':
+      return make('rateLimited', 'Too many requests to Supertext. Please try again shortly.');
+    case 'payload_too_large':
+      return make('tooLarge', 'The content is too large for Supertext to translate in one go.');
+    case 'translation_error':
+      return make('translationFailed', 'Supertext failed to translate the document.');
+    case 'timeout':
+      return make('timeout', 'Timed out waiting for the Supertext translation.');
+    case 'service_unavailable':
+      return make('unavailable', 'The Supertext service is currently unavailable.');
+    case 'transport_error':
+      return make('unreachable', `Could not reach Supertext: ${detail ?? ''}`, { reason: detail ?? '' }, false);
+    case 'not_found':
+      return make('notFound', 'The requested Supertext resource was not found.');
+    case 'file_deleted':
+      return make('fileDeleted', 'The Supertext file was deleted before it could be downloaded.');
     case 'incomplete_response':
       return make('incomplete', 'Supertext returned an incomplete translation; nothing was saved for this language.', {}, false);
     default:

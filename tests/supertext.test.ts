@@ -5,7 +5,7 @@ import { SupertextError as SdkError } from 'supertext-sdk/v1';
 // The protocol itself is tested in the SDK repository; here only the app's layer.
 describe('the app layer over the Supertext SDK', () => {
   it('refuses to start without an API key', () => {
-    expect(() => new SupertextClient({ apiKey: ' ' })).toThrow(/No Supertext API key/);
+    expect(() => new SupertextClient({ classic: true, apiKey: ' ' })).toThrow(/No Supertext API key/);
   });
 
   it("maps the SDK's error codes to the app's", () => {
@@ -44,7 +44,7 @@ describe('the app layer over the Supertext SDK', () => {
       if (url.endsWith('/translation')) return new Response(html.replace(/>Hello</g, '>Hallo<').replace(/>Bye</g, '>Tschüss<'));
       return Response.json({});
     }) as unknown as typeof fetch;
-    const client = new SupertextClient({ apiKey: 'k', endpoint: 'https://api.test/v1', fetch: fetchFn });
+    const client = new SupertextClient({ classic: true, apiKey: 'k', endpoint: 'https://api.test/v1', fetch: fetchFn });
     const out = await client.translateSegments(['Hello', '<b>Bye</b>'], { targetLanguage: 'de-DE', sourceLanguage: 'en' });
     expect(out).toEqual(['Hallo', '<b>Tschüss</b>']);
     expect(seen[0].ua).toMatch(/^supertext-sdk-typescript HubSpot-Supertext-Translation\//);
@@ -58,7 +58,7 @@ describe('the app layer over the Supertext SDK', () => {
         status: 404,
         headers: { 'Content-Type': 'application/json' },
       })) as unknown as typeof fetch;
-    const client = new SupertextClient({ apiKey: 'k', endpoint: 'https://api.test/v1', fetch: fetchFn });
+    const client = new SupertextClient({ classic: true, apiKey: 'k', endpoint: 'https://api.test/v1', fetch: fetchFn });
     const error = (await client
       .translateSegments(['Hello'], { targetLanguage: 'xx-XX', sourceLanguage: 'en' })
       .catch((e: unknown) => e)) as { code: string; params: Record<string, string> };
@@ -81,7 +81,7 @@ describe('the app layer over the Supertext SDK', () => {
       if (url.endsWith('/translation')) return new Response(html.replace(/>Hello</g, '>Hallo<'));
       return Response.json({});
     }) as unknown as typeof fetch;
-    const client = new SupertextClient({ apiKey: 'k', endpoint: 'https://api.test/v1', reviewEndpoint: 'https://review.test/v1/', fetch: fetchFn });
+    const client = new SupertextClient({ classic: true, apiKey: 'k', endpoint: 'https://api.test/v1', reviewEndpoint: 'https://review.test/v1/', fetch: fetchFn });
     expect(client.forReview(false)).toBe(client);
     const review = client.forReview(true);
     expect(review).not.toBe(client);
@@ -97,8 +97,8 @@ describe('the app layer over the Supertext SDK', () => {
   });
 
   it('has no review client without a review URL or with the API URL itself', () => {
-    expect(new SupertextClient({ apiKey: 'k', reviewEndpoint: '' }).forReview(true).endpoint).toBe('https://api.supertext.com/v1/');
-    const same = new SupertextClient({ apiKey: 'k', endpoint: 'https://api.test/v1/', reviewEndpoint: 'https://api.test/v1' });
+    expect(new SupertextClient({ classic: true, apiKey: 'k', reviewEndpoint: '' }).forReview(true).endpoint).toBe('https://api.supertext.com/v1/');
+    const same = new SupertextClient({ classic: true, apiKey: 'k', endpoint: 'https://api.test/v1/', reviewEndpoint: 'https://api.test/v1' });
     expect(same.forReview(true)).toBe(same);
   });
 });

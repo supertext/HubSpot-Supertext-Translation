@@ -210,7 +210,10 @@
       resultText.textContent = '';
       resultText.className = '';
       var keyInput = document.querySelector('input[name="apiKey"]');
-      api('POST', '/api/test', { apiKey: keyInput ? keyInput.value : '' }).then(function (result) {
+      var classicInput = document.querySelector('input[name="classicApi"]');
+      var request = { apiKey: keyInput ? keyInput.value : '' };
+      if (classicInput) request.classicApi = classicInput.checked;
+      api('POST', '/api/test', request).then(function (result) {
         test.disabled = false;
         test.textContent = label;
         // The server renders the key check message (escaped, with its links); else plain text.

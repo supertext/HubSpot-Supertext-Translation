@@ -170,6 +170,8 @@ The result shows the reason for each language that fails; the other languages (a
 | *HubSpot refused the request …* | Your HubSpot subscription may not include this; tell your administrator. |
 | *Too many requests* | Wait a moment and start again. Languages already done are kept. |
 | *Your Supertext translation limit is exceeded* | Your Supertext plan's volume is used up; tell your administrator. |
+| *Your Supertext credit is used up* | The Supertext account's credit is used up; tell your administrator, who can top it up at supertext.com. |
+| *Supertext refused the request* | Supertext didn't accept the language or the form of address; tell your administrator, who can check the settings. |
 | *Your session has expired* / *HubSpot refused the connection* | Connect HubSpot again on the app's start page. |
 
 ## Support

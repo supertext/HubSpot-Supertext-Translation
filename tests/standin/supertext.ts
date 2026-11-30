@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { Languages } from 'supertext-sdk/v1';
 
 /**
- * A stand-in for the Supertext AI file translation API v1. Returns the human
+ * A stand-in for the Supertext AI file translation API v1 (`handle`) and for Supertext's platform
+ * API (API v2, `handleV2`: text requests are translated the same way, one text at a time). Returns the human
  * translations in samples.json for the sample account's texts (keyed by the
  * target's primary language subtag), and "[<target>] text" for anything else.
  * Accepts only the target codes Supertext lists (the SDK's Languages), like the
@@ -29,6 +30,10 @@ const samples: Record<string, Map<string, string>> = Object.fromEntries(
 
 export interface SupertextStandin {
   handle(request: Request): Promise<Response>;
+  /** Supertext's platform API (API v2, `Authorization: Bearer …`): account, features, text and AI file translation. */
+  handleV2(request: Request): Promise<Response>;
+  /** API v2 text requests received (`POST translate/ai/text`). */
+  texts: { target: string; source?: string; politeness?: string; tagHandling?: string; text: string[] }[];
   /** Documents received: target language and HTML. */
   documents: { target: string; source?: string; politeness?: string; html: string }[];
   /** Version reports received on POST /report (the Commando Center's protocol). */
@@ -37,9 +42,75 @@ export interface SupertextStandin {
 
 export function createSupertextStandin(): SupertextStandin {
   const files = new Map<string, { html: string; target: string }>();
+  const filesV2 = new Map<string, { html: string; target: string }>();
   const state: SupertextStandin = {
     documents: [],
+    texts: [],
     reports: [],
+    handleV2: async (request) => {
+      const path = new URL(request.url).pathname.replace(/^\/v1/, '');
+      const json = (body: unknown, status = 200) =>
+        new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      const problem = (status: number, code: string, detail: string, extra: Record<string, unknown> = {}) =>
+        new Response(JSON.stringify({ type: `urn:supertext:error:${code}`, title: code, status, detail, code, error_id: 'e-standin', ...extra }), {
+          status,
+          headers: { 'Content-Type': 'application/problem+json' },
+        });
+      const auth = request.headers.get('authorization') ?? '';
+      const key = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+      if (!/^\S+$/.test(key) || key === 'invalid' || key.startsWith('Supertext-Auth-Key')) {
+        return problem(401, 'api_key_invalid', 'The API key is missing, invalid, revoked or expired.');
+      }
+      if (request.method === 'GET' && path === '/account') {
+        return json({ workspace_id: 'ws', workspace_name: 'Stand-in', api_key_name: 'Test', api_key_prefix: key.slice(0, 12), api_key_expires_at: null });
+      }
+      if (request.method === 'GET' && path === '/features') return json({ supported_features: [] });
+      if (key === 'no-credit') return problem(402, 'payment_required', 'Top up.', { reason: 'insufficient_credit' });
+      const check = (target: string, politeness: unknown) => {
+        if (!Languages.isSupportedTarget(target)) return problem(422, 'validation_error', `body.target_lang: unsupported target language ${target}`);
+        if (politeness && politeness !== 'default' && !Languages.supportsPoliteness(target)) {
+          return problem(422, 'validation_error', 'body.politeness: not supported for this language');
+        }
+        return null;
+      };
+      if (request.method === 'POST' && path === '/translate/ai/text') {
+        const body = (await request.json()) as { text: string[]; target_lang: string; source_lang?: string; politeness?: string; tag_handling?: string };
+        const refused = check(body.target_lang, body.politeness);
+        if (refused) return refused;
+        state.texts.push({ target: body.target_lang, source: body.source_lang, politeness: body.politeness, tagHandling: body.tag_handling, text: body.text });
+        const html = body.tag_handling === 'html';
+        const translated = body.text.map((text) => {
+          const inner = html ? text : encode(text);
+          const out = /<div data-st-id="0">([\s\S]*)<\/div>\n/.exec(translate(`<div data-st-id="0">${inner}</div>\n`, body.target_lang))![1];
+          return html ? out : decode(out);
+        });
+        return json({ request_id: 'r-standin', detected_source_lang: body.source_lang ?? 'en', translated_text: translated, enforced_terms: {} });
+      }
+      if (request.method === 'POST' && path === '/translate/ai/file') {
+        const form = await request.formData();
+        const file = form.get('file') as File | null;
+        const target = String(form.get('target_lang'));
+        const refused = check(target, form.get('politeness'));
+        if (refused) return refused;
+        if (!file) return problem(422, 'validation_error', 'file: required');
+        const id = randomBytes(6).toString('hex');
+        const html = await file.text();
+        filesV2.set(id, { html, target });
+        state.documents.push({ target, source: form.get('source_lang')?.toString(), politeness: form.get('politeness')?.toString(), html });
+        return json({ file_id: id }, 202);
+      }
+      const match = path.match(/file\/([a-f0-9]+)(\/status|\/translation)?$/);
+      const file = match ? filesV2.get(match[1]) : undefined;
+      if (!match || !file) return problem(404, 'not_found', 'Unknown file.');
+      if (request.method === 'DELETE') {
+        filesV2.delete(match[1]);
+        return new Response(null, { status: 204 });
+      }
+      if (match[2] === '/status') return json({ status: 'done', error: null, estimated_duration_left_in_seconds: null, detected_source_lang: 'en' });
+      return new Response(translate(file.html, file.target), {
+        headers: { 'Content-Type': 'text/html', 'Content-Disposition': 'attachment; filename="content.html"' },
+      });
+    },
     handle: async (request) => {
       const path = new URL(request.url).pathname.replace(/^\/v1/, '');
       const json = (body: unknown, status = 200) =>

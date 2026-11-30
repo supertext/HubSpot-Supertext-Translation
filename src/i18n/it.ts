@@ -135,6 +135,9 @@ export const it: Messages = {
   'settings.invalidCodes':
     'Salvato, tranne questi codici, che non sono codici Supertext (ne scelga uno dall’elenco, per esempio de-CH o es): {codes}.',
   'settings.apiKey.heading': 'Chiave API Supertext',
+  'settings.apiKey.classic': 'API classica',
+  'settings.apiKey.classicHint':
+    'Attivata: l’API classica di Supertext, con una chiave API di supertext.com → Integrations → API. Disattivata: la nuova API di piattaforma di Supertext, con una chiave di workspace (inizia con st_live_).',
   'settings.apiKey.label': 'Chiave API',
   'settings.apiKey.placeholder': 'Incolli la Sua chiave API Supertext',
   'settings.apiKey.placeholderSaved': 'È salvata una chiave (cifrata). Ne inserisca una nuova per sostituirla.',
@@ -154,6 +157,8 @@ export const it: Messages = {
   'settings.languages.codeHint':
     'Scelga per ogni lingua in quale lingua traduce Supertext, per esempio Alto tedesco svizzero (de-CH) per il tedesco. Le varianti della stessa lingua sono in cima. Ogni lingua è preselezionata con un suggerimento: lo stesso codice se il codice HubSpot è già un codice Supertext (de-ch, es, nl), altrimenti la variante usuale (tedesco → de-DE, inglese → en-US, cinese (Cina) → zh-Hans, spagnolo (Messico) → es). Una lingua senza suggerimento mostra — scegliere — e viene tradotta solo dopo che avrà scelto il suo codice.',
   'settings.languages.review': 'Revisione delle traduzioni',
+  'settings.languages.reviewClassicOnly':
+    'La revisione delle traduzioni funziona per ora solo con l’API classica. Con l’API di piattaforma, Supertext traduce direttamente queste lingue.',
   'settings.languages.reviewHint':
     'Revisione delle traduzioni: le traduzioni in una lingua selezionata qui passano dal servizio di revisione di Supertext, così i revisori possono controllarle e correggerle direttamente sul sito con l’estensione Supertext Localization Review. Le loro correzioni vengono riprese alla prossima traduzione del contenuto in questa lingua.',
   'settings.languages.suggested': 'Suggerite',
@@ -220,6 +225,8 @@ export const it: Messages = {
     'Nessuna chiave API Supertext configurata. La aggiunga nelle impostazioni. Non ha ancora un account Supertext? Ne crei uno su https://www.supertext.com/person/en/account/signin. Generi la Sua chiave API in https://www.supertext.com/en/integrations/api (richiede il ruolo Admin).',
   'error.noFileId': 'Supertext non ha restituito un ID file.',
   'error.translationFailed': 'Supertext non è riuscito a tradurre il documento.',
+  'error.insufficientCredit': 'Il suo credito Supertext è esaurito. Ricarichi il suo account Supertext su supertext.com, poi traduca di nuovo.',
+  'error.invalidRequest': 'Supertext ha rifiutato la richiesta. Controlli i codici Supertext in Impostazioni → Lingue e la forma di cortesia in Impostazioni → Traduzione.',
   'error.limitExceeded': 'Il Suo limite di traduzione Supertext è stato superato.',
   'error.fileDeleted': 'Il file Supertext è stato eliminato prima di poter essere scaricato.',
   'error.timeout': 'Tempo scaduto in attesa della traduzione Supertext.',

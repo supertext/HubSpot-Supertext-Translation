@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Smoke test of the built app against the stand-in HubSpot and Supertext APIs
 # (CI runs it; locally: npm run build && bash scripts/smoke.sh).
-# Installs the app through OAuth, saves the settings, translates a website page
-# and a marketing email from the app and checks the drafts in the stand-in.
+# Installs the app through OAuth, saves the settings, translates a website page (Classic
+# API, v1) and a marketing email (platform API, v2) from the app and checks the drafts in the stand-in.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
@@ -15,7 +15,7 @@ trap cleanup EXIT
 # One process (not npx tsx, whose child would outlive the cleanup).
 node --import tsx tests/standin/server.ts > "$work/standin.log" 2>&1 &
 HUBSPOT_CLIENT_ID=ci HUBSPOT_CLIENT_SECRET=ci-secret HUBSPOT_APP_BASE=$hs HUBSPOT_API_BASE=$hs \
-SUPERTEXT_API_ENDPOINT=http://127.0.0.1:8765/v1/ SUPERTEXT_API_KEY=ci-key SUPERTEXT_API_KEY_ACCOUNT=48210377 SUPERTEXT_REPORT_URL=http://127.0.0.1:8765/report \
+SUPERTEXT_API_ENDPOINT=http://127.0.0.1:8765/v1/ SUPERTEXT_API_KEY=ci-key SUPERTEXT_API_V2_ENDPOINT=http://127.0.0.1:8767/v1/ SUPERTEXT_API_KEY_V2=st_live_ci-key SUPERTEXT_API_KEY_ACCOUNT=48210377 SUPERTEXT_REPORT_URL=http://127.0.0.1:8765/report \
 APP_URL=$app SESSION_SECRET=ci-session PORT=8080 \
   node dist/server.js > "$work/app.log" 2>&1 &
 for i in $(seq 1 30); do curl -fs $app/health > /dev/null && curl -s -o /dev/null $hs/oauth/authorize && break; sleep 1; done
@@ -29,7 +29,7 @@ settings=$(curl -fs -c "$jar" -b "$jar" $app/settings)
 grep -q 'swiss-chocolate.example' <<< "$settings" || fail 'settings page after connecting'
 csrf=$(grep -o 'data-csrf="[^"]*"' <<< "$settings" | head -1 | sed -E 's/data-csrf="([^"]*)"/\1/')
 curl -fs -c "$jar" -b "$jar" -o /dev/null -X POST $app/settings \
-  --data-urlencode "csrf=$csrf" -d sourceLanguage=en -d target=de-ch -d target=fr-ch -d tone=default -d versionReports=1 || fail 'saving settings'
+  --data-urlencode "csrf=$csrf" -d classicApi=1 -d sourceLanguage=en -d target=de-ch -d target=fr-ch -d tone=default -d versionReports=1 || fail 'saving settings'
 curl -fs -o /dev/null $app/static/app.js || fail 'static files'
 
 page=$(curl -fs -c "$jar" -b "$jar" "$app/?kind=site-page")
@@ -46,7 +46,11 @@ run_job() { # kind itemId
   done
   grep -q 'Done: 2 created, 0 updated, 0 kept, 0 failed.' <<< "$status" || fail "$1 job: $status"
 }
+# The Classic API (API v1, the default) for the page.
 run_job site-page 101
+# The platform API (API v2, Classic API unticked) for the email.
+curl -fs -c "$jar" -b "$jar" -o /dev/null -X POST $app/settings \
+  --data-urlencode "csrf=$csrf" -d sourceLanguage=en -d target=de-ch -d target=fr-ch -d tone=default -d versionReports=1 || fail 'saving the platform API'
 run_job email 401
 
 # Look at the drafts in the stand-in with a token of our own.

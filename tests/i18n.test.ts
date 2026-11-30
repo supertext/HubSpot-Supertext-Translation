@@ -63,6 +63,7 @@ describe('translator', () => {
 
   it("translates errors and keeps the service's own detail", async () => {
     const client = new SupertextClient({
+      classic: true,
       apiKey: 'Supertext-Auth-Key wrong-key',
       fetch: (async () => new Response('{"detail":"bad key: wrong-key"}', { status: 401 })) as unknown as typeof fetch,
     });
