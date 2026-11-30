@@ -159,6 +159,19 @@ async function write(args: TranslateArgs): Promise<TranslateResult> {
       console.warn(`Links waiting for ${kind} ${String(source.id)} not updated:`, error instanceof Error ? error.message : error);
     }
   };
+  /**
+   * Image bookkeeping, like `linked`: the translation is in HubSpot and paid for by the time this
+   * runs, so a failed write here is logged, never passed on. Throwing would roll the version back.
+   */
+  const saveImages = async (targetId: string, records: ImageRecord[]) => {
+    if (!args.images) return;
+    try {
+      await args.images.save(targetId, records);
+    } catch (error) {
+      // nosemgrep: unsafe-formatstring -- the format string is our own text with IDs, logged only
+      console.warn(`Images of ${kind} ${targetId} not recorded:`, error instanceof Error ? error.message : error);
+    }
+  };
 
   if (existingId) {
     const values = await translate();
@@ -169,7 +182,7 @@ async function write(args: TranslateArgs): Promise<TranslateResult> {
       records = mergeImages(values, current, await args.images.load(existingId));
     }
     await updateDraft(client, kind, existingId, values);
-    if (records) await args.images!.save(existingId, records);
+    if (records) await saveImages(existingId, records);
     await linked(existingId);
     const toCheck = records?.filter((record) => record.status === 'check').length ?? 0;
     return { state: 'updated', targetId: existingId, ...(toCheck ? { imagesToCheck: toCheck } : {}) };
@@ -184,7 +197,8 @@ async function write(args: TranslateArgs): Promise<TranslateResult> {
   try {
     const values = await translate();
     if (Object.keys(values).length > 0) await updateDraft(client, kind, String(created.id), values);
-    await args.images?.save(String(created.id), recordOf(values));
+    // Never throws, so it cannot trigger the rollback below.
+    await saveImages(String(created.id), recordOf(values));
   } catch (error) {
     // Don't leave an untranslated copy behind.
     await removeItem(client, kind, String(created.id)).catch(() => undefined);
