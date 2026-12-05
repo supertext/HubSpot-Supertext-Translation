@@ -7,7 +7,14 @@
 
 import { LocalizedError, type MessageParams } from '../i18n/error.js';
 import { SupertextClient as SdkClient, SupertextError as SdkError, type ApiKeyCheck, type FetchLike } from 'supertext-sdk/v1';
-import { SupertextClient as SdkClientV2, SupertextError as SdkErrorV2 } from 'supertext-sdk/v2';
+import {
+  SupertextClient as SdkClientV2,
+  SupertextError as SdkErrorV2,
+  WebhookEventTypes,
+  type FusedOrder,
+  type FusedQuote,
+  type FusedStatus,
+} from 'supertext-sdk/v2';
 import { VERSION } from '../version.js';
 
 export { retryDelayMs } from 'supertext-sdk/v1';
@@ -51,6 +58,20 @@ export interface TranslateOptions {
   /** Only for targets that offer it (`Languages.supportsPoliteness`). */
   politeness?: Politeness;
 }
+
+/** One file of a reviewed translation (translation/reviews.ts). */
+export interface ReviewFile {
+  html: string;
+  filename: string;
+  /** Supertext codes. */
+  source: string;
+  target: string;
+  politeness: Politeness;
+  /** null: Verification. */
+  briefing: string | null;
+}
+
+const reviewOptions = (file: ReviewFile) => ({ politeness: file.politeness, briefing: file.briefing });
 
 /** Errors that come from Supertext (as opposed to HubSpot). */
 export class SupertextError extends LocalizedError {
@@ -125,6 +146,74 @@ export class SupertextClient {
         politeness: options.politeness,
       });
       return segments.map((_, i) => result.get(String(i)) ?? '');
+    } catch (error) {
+      throw fromSdk(error);
+    }
+  }
+
+  /** The platform API's client (reviewed translation needs API v2). */
+  private platform(): SdkClientV2 {
+    if (this.options.classic) {
+      throw new SupertextError('Reviewed translation needs the platform API: untick Classic API under Settings.', 'reviewNeedsPlatform');
+    }
+    return this.client as SdkClientV2;
+  }
+
+  /** Reviewed translation (AI + linguist): the price of one file. A briefing orders Optimisation, none Verification. */
+  async quoteReview(file: ReviewFile): Promise<FusedQuote> {
+    try {
+      return await this.platform().quoteFusedFile(file.html, file.filename, file.source, file.target, reviewOptions(file));
+    } catch (error) {
+      throw fromSdk(error);
+    }
+  }
+
+  /** Orders the reviewed translation of one file. */
+  async orderReview(file: ReviewFile): Promise<FusedOrder> {
+    try {
+      return await this.platform().orderFusedFile(file.html, file.filename, file.source, file.target, reviewOptions(file));
+    } catch (error) {
+      throw fromSdk(error);
+    }
+  }
+
+  /** Where a reviewed translation is: `in_progress`, `completed` or `failed`. */
+  async reviewStatus(translationId: string): Promise<FusedStatus> {
+    try {
+      return await this.platform().getFusedFileStatus(translationId);
+    } catch (error) {
+      throw fromSdk(error);
+    }
+  }
+
+  /** The reviewed file (UTF-8 HTML), or null while it isn't there yet. */
+  async downloadReview(translationId: string): Promise<string | null> {
+    try {
+      const file = await this.platform().downloadFusedFile(translationId);
+      return file ? new TextDecoder().decode(file.content) : null;
+    } catch (error) {
+      throw fromSdk(error);
+    }
+  }
+
+  /** Registers the webhook for reviewed translations; returns its ID and signing secret (store it encrypted). */
+  async createReviewWebhook(url: string): Promise<{ id: string; secret: string }> {
+    try {
+      const hook = await this.platform().createWebhook({
+        url,
+        eventTypes: [WebhookEventTypes.FUSED_FILE_COMPLETED, WebhookEventTypes.FUSED_FILE_FAILED],
+        description: 'Supertext for HubSpot: reviewed translations',
+      });
+      return { id: hook.id, secret: hook.secret };
+    } catch (error) {
+      throw fromSdk(error);
+    }
+  }
+
+  /** Removes a webhook (one for an old address of the same workspace). */
+  async deleteWebhook(id: string): Promise<void> {
+    try {
+      await this.platform().deleteWebhook(id);
     } catch (error) {
       throw fromSdk(error);
     }

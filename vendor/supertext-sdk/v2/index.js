@@ -11,6 +11,6 @@ export { SupertextClient, LIVE_BASE_URL, apiKeyFingerprint, filenameFrom, keyChe
 export { authHeader, retryDelayMs } from './auth.js';
 export { ErrorCode, SupertextError, errorForStatus, errorForStatusValue } from './errors.js';
 export { DEFAULT_MAX_TEXT_CHARACTERS, planRequests } from './batching.js';
-export { WEBHOOK_TOLERANCE_SECONDS, verifyWebhook } from './webhooks.js';
+export { WEBHOOK_TEST_EVENT_TYPE, WEBHOOK_TOLERANCE_SECONDS, WebhookEventTypes, verifyWebhook } from './webhooks.js';
 export { HtmlDocument } from '../v1/html-document.js';
 export { KEY_CHECK_TIMEOUT_MS } from '../v1/api-key-check.js';

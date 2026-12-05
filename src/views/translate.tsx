@@ -28,6 +28,8 @@ export interface TranslatePageProps {
   ctx: PageContext;
   account: Account;
   hasKey: boolean;
+  /** Reviewed translation (AI + linguist) can be ordered: a key and the platform API. */
+  reviews?: boolean;
   /** The kinds offered (the knowledge base only with its scopes). */
   kinds: readonly Kind[];
   kind: Kind;
@@ -294,6 +296,27 @@ export function TranslatePage(props: TranslatePageProps) {
                 <span id="export-message" class="muted" role="status"></span>
               </div>
               </div>
+
+              {props.reviews && (
+                <div id="review-section">
+                  <h2>{t.t('review.heading')}</h2>
+                  <p class="muted">{t.t('review.intro')}</p>
+                  <label for="review-briefing">{t.t('review.briefing')}</label>
+                  <textarea id="review-briefing" rows={3} maxlength={2000} placeholder={t.t('review.briefingPlaceholder')}></textarea>
+                  <p class="help">{t.t('review.briefingHelp')}</p>
+                  <div class="actions">
+                    <button type="button" id="review-quote" data-select={t.t('translate.selectSomething')} data-quoting={t.t('review.quoting')}>
+                      {t.t('review.getPrice')}
+                    </button>
+                    <button type="button" id="review-order" class="primary" hidden data-ordering={t.t('review.ordering')}></button>
+                    <span id="review-message" class="muted" role="status"></span>
+                  </div>
+                  <ul id="review-skipped" class="muted"></ul>
+                  <p id="review-done" hidden>
+                    <a href="/history#reviews">{t.t('review.seeHistory')}</a>
+                  </p>
+                </div>
+              )}
             </>
           )}
         </form>

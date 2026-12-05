@@ -829,7 +829,7 @@ describe('Translation review', () => {
     await env.saveSettings([...STANDARD_SETTINGS, ['review', 'de-ch']]);
     expect((await env.store.getAccount(PORTAL_ID))!.reviewLanguages).toEqual(['de-ch']);
     const html = await (await env.request('/settings')).text();
-    expect(html).toContain('<th>Translation review</th>');
+    expect(html).toContain('<th data-classic-only="true">Translation review</th>');
     expect(html).toMatch(/name="review" value="de-ch" checked/);
     expect(html).not.toMatch(/name="review" value="fr-ch" checked/);
 
@@ -1179,12 +1179,14 @@ describe('Classic API and the platform API', () => {
     expect(lastAuth.at(-1)).toBe('Bearer st_live_server-key');
   });
 
-  it('translates review languages directly on the platform API, and says so', async () => {
+  it('translates review languages directly on the platform API, and hides Translation review there', async () => {
     const env = setup({ SUPERTEXT_REVIEW_URL: 'https://review.test/v1/' });
     await env.connect();
     await env.saveSettings([...V2_SETTINGS, ['review', 'de-ch']]);
     const html = await (await env.request('/settings')).text();
-    expect(html).toContain('Translation review currently works with the Classic API only.');
+    // Classic API only: hidden (and kept as saved) while the platform API is in use.
+    expect(html).toContain('<th data-classic-only="true" hidden="">Translation review</th>');
+    expect(html).toMatch(/<td class="review" data-classic-only="true" hidden="">/);
     env.supertextRequests.length = 0;
     const { job } = await env.translate('site-page', '101', ['de-ch']);
     expect(job.items[0]).toMatchObject({ state: 'created' });

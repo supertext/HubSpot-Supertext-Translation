@@ -214,9 +214,25 @@ async function importJob(
   deps: Pick<JobDeps, 'store' | 'hubspot'>,
 ): Promise<Partial<ImportResult>> {
   const { extraction } = extractItem(ref.kind, item.draft);
+  const byKey = new Map<string, ImportedSegment>(TranslationFiles.importTranslations(file, fileSegments(extraction)).map((r) => [r.key, r]));
+  return writeImported(item, ref, byKey, request, account, deps);
+}
+
+/**
+ * Writes imported texts (field path → the SDK's import result) into the item's language version,
+ * exactly as an API translation does. Shared by translation files and reviewed translations.
+ */
+export async function writeImported(
+  item: PreparedItem,
+  ref: ItemReference,
+  byKey: Map<string, ImportedSegment>,
+  request: Pick<ImportRequest, 'includeChanged' | 'overwrite'>,
+  account: Account,
+  deps: Pick<JobDeps, 'store' | 'hubspot'>,
+): Promise<Partial<ImportResult>> {
+  const { extraction } = extractItem(ref.kind, item.draft);
   const segments = extraction.segments;
   const keys = extraction.keys;
-  const byKey = new Map<string, ImportedSegment>(TranslationFiles.importTranslations(file, fileSegments(extraction)).map((r) => [r.key, r]));
 
   /** The value written per key; keys without one get the source (or the existing version's) text. */
   const values = new Map<string, string>();

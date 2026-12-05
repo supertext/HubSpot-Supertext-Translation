@@ -16,6 +16,7 @@ import { SupertextClient } from './supertext/client.js';
 import { exportItem, importFile, MAX_UPLOAD_BYTES, tooLarge, type ImportResult } from './translation/files.js';
 import { Catalog, filterRows, ITEM_FILTERS, type ItemFilter } from './translation/catalog.js';
 import { jobItemIds, MAX_BATCH, startJob, type JobDeps } from './translation/jobs.js';
+import { checkReview, handleWebhook, placeReview, quoteReview, type ReviewDeps } from './translation/reviews.js';
 import { hubspotCode, isLanguage, resolvedTarget, supertextCodeOf, supertextSource } from './translation/languages.js';
 import { ConnectPage } from './views/connect.js';
 import { JobPanel } from './views/job.js';
@@ -89,7 +90,8 @@ export function services(deps: AppDeps) {
     onChanged: (accountId, kind) => catalog.forget(accountId, kind),
     onAuthenticationFailed: (account, status) => void reporting.inBackground(account, 'authenticationFailed', status),
   };
-  return { oauth, tokens, hubspot, supertext, jobDeps, reporting, catalog };
+  const reviewDeps: ReviewDeps = { store: deps.store, hubspot, supertext, appUrl: config.appUrl, now: deps.now };
+  return { oauth, tokens, hubspot, supertext, jobDeps, reviewDeps, reporting, catalog };
 }
 
 /**
@@ -139,7 +141,7 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
   const { config, store } = deps;
   const app = new Hono();
   const sessions = new Sessions(config.sessionSecret || config.hubspotClientSecret || 'local-development-only');
-  const { oauth, hubspot, jobDeps, reporting, catalog } = built;
+  const { oauth, hubspot, jobDeps, reviewDeps, reporting, catalog } = built;
   /** Back-end requests that run the app's code: the reporter notices upgrades and changed keys (in the background). */
   const onRequest = (account: Account) => void reporting.inBackground(account, 'onRequest');
   const hasKey = (account: Account) => Boolean(account.apiKey || serverApiKey(config, account.accountId, usesClassicApi(config, account)));
@@ -325,6 +327,7 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
           ctx: pageContext(t, 'translate', session),
           account,
           hasKey: hasKey(account),
+          reviews: hasKey(account) && !usesClassicApi(config, account),
           kinds: kbMissing ? [...kinds, 'kb-article'] : kinds,
           kind,
           list: rows,
@@ -457,6 +460,101 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
     const { job, done } = started;
     deps.onJob?.(done);
     return c.json({ id: job.id });
+  });
+
+  // --- Reviewed translation (platform API) -------------------------------------------
+
+  /** Who is ordering: the HubSpot login of the session. */
+  const sessionUser = (user: SessionUser) => user.user || (user.userId ? `#${user.userId}` : '');
+
+  app.post('/api/reviews/quote', async (c) => {
+    const session = await apiSession(c, true);
+    if (session instanceof Response) return session;
+    const { account } = session;
+    const body = (await c.req.json().catch(() => ({}))) as { kind?: string; itemIds?: unknown; languages?: unknown; briefing?: unknown };
+    const kind = typeof body.kind === 'string' && isKind(body.kind) ? body.kind : undefined;
+    const itemIds = Array.isArray(body.itemIds) ? body.itemIds.filter((id): id is string => typeof id === 'string' && /^[\w-]{1,40}$/.test(id)) : [];
+    const languages = Array.isArray(body.languages) ? body.languages.filter((code): code is string => typeof code === 'string' && account.targets.includes(code)) : [];
+    if (!kind || itemIds.length === 0 || languages.length === 0) {
+      return c.json({ error: { message: 'Select an item and at least one language.', code: 'select' } }, 400);
+    }
+    if (kind === 'kb-article' && !knowledgeBase(account)) {
+      return c.json({ error: { message: 'The knowledge base is not connected.', code: 'hubspotForbidden' } }, 400);
+    }
+    if (!hasKey(account)) return c.json({ error: errorInfo(new LocalizedError('No Supertext API key configured.', 'noApiKey')) }, 400);
+    if (!jobStarts.take(account.accountId)) return tooMany(c);
+    onRequest(account);
+    const t = tr(c);
+    try {
+      const quote = await quoteReview(reviewDeps, account, {
+        kind,
+        itemIds,
+        languages,
+        briefing: typeof body.briefing === 'string' ? body.briefing : undefined,
+        user: sessionUser(session.user),
+      });
+      const price = new Intl.NumberFormat(t.locale, { style: 'currency', currency: quote.currency || 'CHF' }).format(quote.price);
+      const due = new Intl.DateTimeFormat(t.locale, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(quote.due));
+      return c.json({
+        token: quote.token,
+        summary: t.t('review.price', { price, words: String(quote.words), service: quote.service, due }),
+        orderLabel: t.t('review.order', { price }),
+        skipped: quote.skipped.map((s) => t.t('review.skipped', { name: s.name, reason: t.error({ code: s.reason, message: s.reason }) })),
+      });
+    } catch (error) {
+      const info = errorInfo(error);
+      return c.json({ error: { ...info, message: t.error(info) } }, 400);
+    }
+  });
+
+  app.post('/api/reviews', async (c) => {
+    const session = await apiSession(c, true);
+    if (session instanceof Response) return session;
+    const { account } = session;
+    const body = (await c.req.json().catch(() => ({}))) as { token?: unknown };
+    const t = tr(c);
+    try {
+      const { reviews, errors } = await placeReview(reviewDeps, account, typeof body.token === 'string' ? body.token : '', sessionUser(session.user));
+      return c.json({
+        ordered: reviews.length,
+        message: reviews.length > 0 ? t.t('review.orderedMessage') : '',
+        errors: errors.map((e) => t.error(e)),
+      });
+    } catch (error) {
+      const info = errorInfo(error);
+      return c.json({ error: { ...info, message: t.error(info) } }, 400);
+    }
+  });
+
+  // Supertext's webhook: a reviewed translation was delivered (or failed). Signed per account.
+  app.post('/webhooks/reviews/:accountId', async (c) => {
+    const accountId = c.req.param('accountId');
+    if (!/^\d{1,20}$/.test(accountId)) return c.text('Not found', 404);
+    const raw = await c.req.text();
+    const status = await handleWebhook(reviewDeps, accountId, c.req.raw.headers, raw, (account, review) => {
+      const done = checkReview(reviewDeps, account, review).catch((error: unknown) => {
+        console.error('Supertext: reviewed translation not written', error instanceof Error ? error.message : error);
+      });
+      deps.onJob?.(done);
+      return done;
+    });
+    return c.text(status === 200 ? 'ok' : 'no', status as 200 | 401 | 404);
+  });
+
+  // History → Update status: checks every open reviewed translation (no webhook, or a missed call).
+  app.post('/reviews/check', async (c) => {
+    const session = await current(c);
+    if (!session) return c.redirect('/', 303);
+    const form = await c.req.parseBody();
+    if (!sessions.checkCsrf(session.cookie, String(form.csrf ?? ''))) return c.redirect('/?error=session', 303);
+    let failed = false;
+    for (const review of await store.reviews(session.account.accountId, 200)) {
+      if (review.status !== 'ordered') continue;
+      await checkReview(reviewDeps, session.account, review).catch(() => {
+        failed = true;
+      });
+    }
+    return c.redirect(appUrl('/history', { reviews: failed ? 'error' : 'checked' }) + '#reviews', 303);
   });
 
   app.get('/api/jobs/:id', async (c) => {
@@ -614,6 +712,10 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
     const pages = Math.max(1, Math.ceil(first.total / PER_PAGE));
     const pageNumber = Math.min(pages, Math.max(1, Number.parseInt(c.req.query('page') ?? '1', 10) || 1));
     const { jobs, total } = await store.findJobs(account.accountId, { ...query, limit: PER_PAGE, offset: (pageNumber - 1) * PER_PAGE });
+    const reviews = await store.reviews(account.accountId, 50);
+    // Reviewed translations: shown with the platform API, or once there are any.
+    const reviewsShown = reviews.length > 0 || (hasKey(account) && !usesClassicApi(config, account));
+    const reviewsFlag = c.req.query('reviews');
     return c.html(
       page(
         HistoryPage({
@@ -625,6 +727,8 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
           total,
           page: pageNumber,
           pages,
+          reviews: reviewsShown ? reviews : undefined,
+          reviewsChecked: reviewsFlag === 'checked' || reviewsFlag === 'error' ? reviewsFlag : undefined,
         }),
       ),
     );

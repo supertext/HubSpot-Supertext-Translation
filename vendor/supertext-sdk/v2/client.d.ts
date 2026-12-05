@@ -227,7 +227,7 @@ export declare class SupertextClient {
     /** The reviewed text, or null while it isn't delivered yet (HTTP 202). */
     getFusedText(translationId: string): Promise<string | null>;
     quoteFusedText(textToTranslate: string, sourceLang: string, targetLang: string, options?: FusedOptions): Promise<FusedQuote>;
-    /** Orders a reviewed translation of a document (PDFs come back as DOCX). */
+    /** Orders a reviewed translation of a document; it comes back in its own format (HTML as HTML), a PDF as DOCX. */
     orderFusedFile(content: FileContent, filename: string, sourceLang: string, targetLang: string, options?: FusedFileOptions): Promise<FusedOrder>;
     getFusedFileStatus(translationId: string): Promise<FusedStatus>;
     /** The reviewed document, or null until a reviewer delivers (HTTP 202). */

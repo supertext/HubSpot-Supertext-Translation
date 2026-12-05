@@ -123,6 +123,73 @@
     });
     updateButton();
 
+    // Reviewed translation: a price first, then the order at exactly that price.
+    var reviewQuote = document.getElementById('review-quote');
+    if (reviewQuote) {
+      var reviewOrder = document.getElementById('review-order');
+      var reviewMessage = document.getElementById('review-message');
+      var reviewSkipped = document.getElementById('review-skipped');
+      var reviewDone = document.getElementById('review-done');
+      var briefing = document.getElementById('review-briefing');
+      var reviewToken = '';
+      var forgetQuote = function () {
+        reviewToken = '';
+        reviewOrder.hidden = true;
+      };
+      form.addEventListener('change', forgetQuote);
+      briefing.addEventListener('input', forgetQuote);
+      reviewQuote.addEventListener('click', function () {
+        var items = checked(form, 'item');
+        var languages = checked(form, 'language');
+        forgetQuote();
+        reviewSkipped.textContent = '';
+        reviewDone.hidden = true;
+        if (items.length === 0 || languages.length === 0) {
+          reviewMessage.textContent = reviewQuote.getAttribute('data-select');
+          return;
+        }
+        reviewQuote.disabled = true;
+        reviewMessage.textContent = reviewQuote.getAttribute('data-quoting');
+        api('POST', '/api/reviews/quote', {
+          kind: form.getAttribute('data-kind'),
+          itemIds: items,
+          languages: languages,
+          briefing: briefing.value,
+        }).then(function (result) {
+          reviewQuote.disabled = false;
+          if (!result.ok) {
+            reviewMessage.textContent = (result.json.error && result.json.error.message) || 'Error';
+            return;
+          }
+          reviewToken = result.json.token;
+          reviewMessage.textContent = result.json.summary;
+          reviewOrder.textContent = result.json.orderLabel;
+          reviewOrder.hidden = false;
+          (result.json.skipped || []).forEach(function (text) {
+            var li = document.createElement('li');
+            li.textContent = text;
+            reviewSkipped.appendChild(li);
+          });
+        });
+      });
+      reviewOrder.addEventListener('click', function () {
+        if (!reviewToken) return;
+        var token = reviewToken;
+        reviewOrder.disabled = true;
+        reviewOrder.textContent = reviewOrder.getAttribute('data-ordering');
+        api('POST', '/api/reviews', { token: token }).then(function (result) {
+          reviewOrder.disabled = false;
+          forgetQuote();
+          if (!result.ok) {
+            reviewMessage.textContent = (result.json.error && result.json.error.message) || 'Error';
+            return;
+          }
+          reviewMessage.textContent = [result.json.message].concat(result.json.errors || []).filter(Boolean).join(' ');
+          reviewDone.hidden = !result.json.ordered;
+        });
+      });
+    }
+
     // Export for translation: the file comes back as a download (no API key needed).
     var exportButton = document.getElementById('export-button');
     var exportMessage = document.getElementById('export-message');
@@ -424,6 +491,17 @@
     showValue();
   }
   Array.prototype.forEach.call(document.querySelectorAll('select[data-combobox]'), combobox);
+
+  // Settings → Classic API: the Classic-only settings (Translation review) show only while it is checked.
+  var classicApi = document.querySelector('input[name="classicApi"]');
+  if (classicApi) {
+    var showClassic = function () {
+      Array.prototype.forEach.call(document.querySelectorAll('[data-classic-only]'), function (element) {
+        element.hidden = !classicApi.checked;
+      });
+    };
+    classicApi.addEventListener('change', showClassic);
+  }
 
   var disconnect = document.getElementById('disconnect-form');
   if (disconnect) {

@@ -158,6 +158,57 @@ export interface Job {
   finishedAt?: string;
 }
 
+/** One item of a reviewed translation and what was written for it. */
+export interface ReviewItem {
+  itemId: string;
+  name: string;
+  state?: ResultState;
+  targetId?: string;
+  error?: ErrorInfo;
+  published?: boolean;
+  publishError?: ErrorInfo;
+}
+
+/**
+ * A reviewed translation (AI translation checked by a Supertext linguist, the platform API's
+ * fused file service): one file, i.e. the items of one kind from one source language into one
+ * language. See translation/reviews.ts.
+ */
+export interface Review {
+  id: string;
+  accountId: string;
+  kind: Kind;
+  /** HubSpot code of the target language. */
+  language: string;
+  /** Supertext's ID of the order. */
+  translationId: string;
+  /** `ordered`: with the linguist; `written`: delivered and written into HubSpot. */
+  status: 'ordered' | 'written' | 'failed';
+  items: ReviewItem[];
+  /** Verification or Optimisation, as Supertext names it. */
+  service: string;
+  briefing?: string;
+  price: number;
+  currency: string;
+  words: number;
+  /** Expected delivery (ISO). */
+  due: string;
+  startedBy?: string;
+  error?: ErrorInfo;
+  createdAt: string;
+  checkedAt?: string;
+  writtenAt?: string;
+}
+
+/** Supertext's webhook for an account's reviewed translations (the secret is stored encrypted). */
+export interface ReviewWebhook {
+  id: string;
+  url: string;
+  /** A short hash of the key it was registered with: a new key registers again. */
+  keyTag: string;
+  secret: string;
+}
+
 /**
  * A link in a translation the app wrote, to another page, post or article (Settings → Links):
  * `translated` points to the target's version in the translation's language, `waiting` still to
@@ -242,6 +293,14 @@ export interface Store {
   findJobs(accountId: string, query: JobQuery): Promise<{ jobs: Job[]; total: number }>;
   /** Jobs still "running" after a restart are marked failed. */
   failRunningJobs(error: ErrorInfo): Promise<void>;
+
+  saveReview(review: Review): Promise<void>;
+  getReview(accountId: string, id: string): Promise<Review | undefined>;
+  /** The account's reviewed translations, newest first. */
+  reviews(accountId: string, limit: number): Promise<Review[]>;
+  /** The account's webhook for reviewed translations, if registered. */
+  reviewWebhook(accountId: string): Promise<ReviewWebhook | undefined>;
+  saveReviewWebhook(accountId: string, webhook: ReviewWebhook): Promise<void>;
 }
 
 /** Which jobs the History page lists. */
@@ -359,6 +418,8 @@ export class MemoryStore implements Store {
   /** accountId → links. */
   private readonly links = new Map<string, ContentLink[]>();
   private readonly images = new Map<string, VersionImages[]>();
+  private readonly reviewList = new Map<string, Review>();
+  private readonly hooks = new Map<string, ReviewWebhook>();
 
   async getAccount(accountId: string) {
     const account = this.accounts.get(accountId);
@@ -414,7 +475,9 @@ export class MemoryStore implements Store {
     this.records.delete(accountId);
     this.links.delete(accountId);
     this.images.delete(accountId);
+    this.hooks.delete(accountId);
     for (const [id, job] of this.jobs) if (job.accountId === accountId) this.jobs.delete(id);
+    for (const [id, review] of this.reviewList) if (review.accountId === accountId) this.reviewList.delete(id);
   }
 
   async translations(accountId: string, kind: Kind) {
@@ -508,6 +571,32 @@ export class MemoryStore implements Store {
       .filter((job) => job.accountId === accountId && jobMatches(job, query))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return { jobs: all.slice(query.offset, query.offset + query.limit).map((job) => structuredClone(job)), total: all.length };
+  }
+
+  async saveReview(review: Review) {
+    this.reviewList.set(review.id, structuredClone(review));
+  }
+
+  async getReview(accountId: string, id: string) {
+    const review = this.reviewList.get(id);
+    return review && review.accountId === accountId ? structuredClone(review) : undefined;
+  }
+
+  async reviews(accountId: string, limit: number) {
+    return [...this.reviewList.values()]
+      .filter((review) => review.accountId === accountId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit)
+      .map((review) => structuredClone(review));
+  }
+
+  async reviewWebhook(accountId: string) {
+    const hook = this.hooks.get(accountId);
+    return hook ? { ...hook } : undefined;
+  }
+
+  async saveReviewWebhook(accountId: string, webhook: ReviewWebhook) {
+    this.hooks.set(accountId, { ...webhook });
   }
 
   async failRunningJobs(error: ErrorInfo) {

@@ -4,7 +4,7 @@ import type { Tokens } from '../hubspot/client.js';
 import type { Kind } from '../hubspot/content.js';
 import type { ErrorInfo } from '../i18n/error.js';
 import type { ImageRecord } from '../translation/images.js';
-import { defaultAccount, type Account, type Job, type JobQuery, type Secrets, type VersionImages, type Store, type Translation, type LinkStatus } from './store.js';
+import { defaultAccount, type Account, type Job, type JobQuery, type Review, type ReviewWebhook, type Secrets, type VersionImages, type Store, type Translation, type LinkStatus } from './store.js';
 
 /**
  * PostgreSQL store (the shared Railway Postgres; its own database, created on
@@ -61,6 +61,21 @@ CREATE TABLE IF NOT EXISTS version_images (
   PRIMARY KEY (account_id, kind, item_id)
 );
 CREATE INDEX IF NOT EXISTS translation_jobs_account ON translation_jobs (account_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS reviews (
+  id UUID PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  data JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS reviews_account ON reviews (account_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS review_webhooks (
+  account_id TEXT PRIMARY KEY,
+  webhook_id TEXT NOT NULL,
+  url TEXT NOT NULL,
+  key_tag TEXT NOT NULL,
+  secret TEXT NOT NULL
+);
 `;
 
 /** Creates the database named in the URL if it doesn't exist (the shared server has several). */
@@ -206,7 +221,7 @@ export class PostgresStore implements Store {
   }
 
   async deleteAccount(accountId: string) {
-    for (const table of ['accounts', 'translations', 'translation_jobs', 'content_links', 'version_images']) {
+    for (const table of ['accounts', 'translations', 'translation_jobs', 'content_links', 'version_images', 'reviews', 'review_webhooks']) {
       await this.pool.query(`DELETE FROM ${table} WHERE account_id = $1`, [accountId]);
     }
   }
@@ -350,6 +365,42 @@ export class PostgresStore implements Store {
       [...params, query.limit, query.offset],
     );
     return { jobs: rows.map((row) => row.data as Job), total: Number(total.rows[0]?.n ?? 0) };
+  }
+
+  async saveReview(review: Review) {
+    await this.pool.query(
+      `INSERT INTO reviews (id, account_id, status, data, created_at) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (id) DO UPDATE SET status = $3, data = $4`,
+      [review.id, review.accountId, review.status, review, review.createdAt],
+    );
+  }
+
+  async getReview(accountId: string, id: string) {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return undefined;
+    const { rows } = await this.pool.query('SELECT data FROM reviews WHERE id = $1 AND account_id = $2', [id, accountId]);
+    return rows[0]?.data as Review | undefined;
+  }
+
+  async reviews(accountId: string, limit: number) {
+    const { rows } = await this.pool.query('SELECT data FROM reviews WHERE account_id = $1 ORDER BY created_at DESC LIMIT $2', [accountId, limit]);
+    return rows.map((row) => row.data as Review);
+  }
+
+  async reviewWebhook(accountId: string) {
+    const { rows } = await this.pool.query('SELECT webhook_id, url, key_tag, secret FROM review_webhooks WHERE account_id = $1', [accountId]);
+    const row = rows[0] as { webhook_id: string; url: string; key_tag: string; secret: string } | undefined;
+    if (!row) return undefined;
+    const secret = this.secrets.decrypt(row.secret);
+    // A secret no configured key opens: registered again on the next order.
+    return secret ? { id: row.webhook_id, url: row.url, keyTag: row.key_tag, secret } : undefined;
+  }
+
+  async saveReviewWebhook(accountId: string, webhook: ReviewWebhook) {
+    await this.pool.query(
+      `INSERT INTO review_webhooks (account_id, webhook_id, url, key_tag, secret) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (account_id) DO UPDATE SET webhook_id = $2, url = $3, key_tag = $4, secret = $5`,
+      [accountId, webhook.id, webhook.url, webhook.keyTag, this.secrets.encrypt(webhook.secret)],
+    );
   }
 
   async failRunningJobs(error: ErrorInfo) {

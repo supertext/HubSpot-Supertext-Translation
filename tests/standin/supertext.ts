@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Languages } from 'supertext-sdk/v1';
 
@@ -38,6 +38,12 @@ export interface SupertextStandin {
   documents: { target: string; source?: string; politeness?: string; html: string }[];
   /** Version reports received on POST /report (the Commando Center's protocol). */
   reports: Record<string, unknown>[];
+  /** Reviewed translations (API v2 `translate/fused/file`): quotes and orders received, and the status of each order. */
+  fused: { quotes: number; orders: Map<string, { html: string; target: string; briefing: string | null; status: 'in_progress' | 'completed' | 'failed' }> };
+  /** Webhooks registered (API v2 `webhooks`), with their signing secrets. */
+  webhooks: Map<string, { url: string; eventTypes: string[]; secret: string }>;
+  /** A webhook call for an event as Supertext signs it: the headers and the raw body. */
+  signedEvent(webhookId: string, type: string, data: Record<string, unknown>): { headers: Record<string, string>; body: string };
 }
 
 export function createSupertextStandin(): SupertextStandin {
@@ -47,6 +53,17 @@ export function createSupertextStandin(): SupertextStandin {
     documents: [],
     texts: [],
     reports: [],
+    fused: { quotes: 0, orders: new Map() },
+    webhooks: new Map(),
+    signedEvent: (webhookId, type, data) => {
+      const hook = state.webhooks.get(webhookId)!;
+      const id = `msg_${randomBytes(4).toString('hex')}`;
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const body = JSON.stringify({ type, timestamp: new Date().toISOString(), data });
+      const key = Buffer.from(hook.secret.replace(/^whsec_/, ''), 'base64');
+      const signature = createHmac('sha256', key).update(`${id}.${timestamp}.${body}`).digest('base64');
+      return { headers: { 'webhook-id': id, 'webhook-timestamp': timestamp, 'webhook-signature': `v1,${signature}`, 'content-type': 'application/json' }, body };
+    },
     handleV2: async (request) => {
       const path = new URL(request.url).pathname.replace(/^\/v1/, '');
       const json = (body: unknown, status = 200) =>
@@ -85,6 +102,50 @@ export function createSupertextStandin(): SupertextStandin {
           return html ? out : decode(out);
         });
         return json({ request_id: 'r-standin', detected_source_lang: body.source_lang ?? 'en', translated_text: translated, enforced_terms: {} });
+      }
+      // Reviewed translation (fused): a quote, an order, its status and the reviewed file (translated like an AI file).
+      if (request.method === 'POST' && (path === '/translate/fused/file' || path === '/translate/fused/file/quote')) {
+        const form = await request.formData();
+        const file = form.get('file') as File | null;
+        const target = String(form.get('target_lang'));
+        const refused = check(target, form.get('politeness'));
+        if (refused) return refused;
+        if (!file) return problem(422, 'validation_error', 'file: required');
+        const briefing = form.get('briefing')?.toString() || null;
+        const service = briefing ? 'Optimisation' : 'Verification';
+        const html = await file.text();
+        if (path.endsWith('/quote')) {
+          state.fused.quotes++;
+          const words = html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+          return json({ prices: { chf: 48 }, estimated_duration_in_seconds: 86400, word_count: words, character_count: html.length, briefing_applied: Boolean(briefing), service_label: service });
+        }
+        const id = `tr_${randomBytes(6).toString('hex')}`;
+        state.fused.orders.set(id, { html, target, briefing, status: 'in_progress' });
+        return json({ translation_id: id, briefing_applied: Boolean(briefing), service_label: service, request_id: 'r-standin' }, 202);
+      }
+      const fused = path.match(/^\/translate\/fused\/file\/([\w-]+)\/(status|translation)$/);
+      if (fused) {
+        const order = state.fused.orders.get(fused[1]);
+        if (!order) return problem(404, 'not_found', 'Unknown translation.');
+        if (fused[2] === 'status') {
+          return json({ status: order.status, detected_source_lang: 'en', estimated_duration_left_in_seconds: 3600, error: order.status === 'failed' ? 'The linguist could not finish.' : null });
+        }
+        if (order.status !== 'completed') return problem(404, 'not_found', 'Not translated yet.');
+        return new Response(translate(order.html, order.target), {
+          headers: { 'Content-Type': 'text/html', 'Content-Disposition': 'attachment; filename="reviewed.html"' },
+        });
+      }
+      if (request.method === 'POST' && path === '/webhooks') {
+        const body = (await request.json()) as { url: string; event_types: string[] };
+        const id = `wh_${randomBytes(4).toString('hex')}`;
+        const secret = `whsec_${randomBytes(24).toString('base64')}`;
+        state.webhooks.set(id, { url: body.url, eventTypes: body.event_types, secret });
+        return json({ id, url: body.url, event_types: body.event_types, status: 'enabled', created_at: new Date().toISOString(), consecutive_failures: 0, secret }, 201);
+      }
+      const hookPath = path.match(/^\/webhooks\/([\w-]+)$/);
+      if (request.method === 'DELETE' && hookPath) {
+        state.webhooks.delete(hookPath[1]);
+        return new Response(null, { status: 204 });
       }
       if (request.method === 'POST' && path === '/translate/ai/file') {
         const form = await request.formData();

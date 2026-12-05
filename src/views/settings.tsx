@@ -185,7 +185,11 @@ export function SettingsPage(props: SettingsPageProps) {
                 <th></th>
                 <th></th>
                 <th>{t.t('settings.languages.code')}</th>
-                {props.review && <th>{t.t('settings.languages.review')}</th>}
+                {props.review && (
+                  <th data-classic-only hidden={!props.classicApi}>
+                    {t.t('settings.languages.review')}
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -231,7 +235,7 @@ export function SettingsPage(props: SettingsPageProps) {
                       </select>
                     </td>
                     {props.review && (
-                      <td class="review">
+                      <td class="review" data-classic-only hidden={!props.classicApi}>
                         <label>
                           <input
                             type="checkbox"
@@ -249,8 +253,12 @@ export function SettingsPage(props: SettingsPageProps) {
               })}
             </tbody>
           </table>
-          {props.review && <p class="help">{t.t('settings.languages.reviewHint')}</p>}
-          {props.review && !props.classicApi && <p class="help">{t.t('settings.languages.reviewClassicOnly')}</p>}
+          {/* Translation review works with the Classic API only: hidden (kept as saved) while it is unchecked. */}
+          {props.review && (
+            <p class="help" data-classic-only hidden={!props.classicApi}>
+              {t.t('settings.languages.reviewHint')}
+            </p>
+          )}
           <p class="help">{t.t('settings.languages.blogHint')}</p>
         </section>
 

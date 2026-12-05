@@ -267,3 +267,8 @@ table.images td .sub { display: block; font-size: 12px; color: var(--muted); mar
 .badge.image-own { background: var(--mint); color: var(--text); }
 .badge.image-check { background: #fff1e6; color: #9a4a00; }
 a.images-to-check { color: #9a4a00; font-size: 13px; }
+
+/* Settings that work with the Classic API only, hidden while it is unchecked. */
+[data-classic-only][hidden] {
+  display: none !important;
+}
