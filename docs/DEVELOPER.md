@@ -169,7 +169,7 @@ then `npm install`, run the tests and commit `vendor/`, `package-lock.json` and 
 
 ## Supertext Plugin Health
 
-[Supertext Plugin Health](https://github.com/Supertext/Commando-Center-Supertext-Translation/tree/main/plugin-health) (npm name `supertext-plugin-health`, 0.4.0, tag `plugin-health-v0.4.0`) sends the version reports and the API key check result to the Supertext Commando Center (`InstallationReporter`, `reportsEnabled()`; its ping answer isn't used, the app is hosted). `src/reporting.ts` passes it `SDK_VERSION` and a key checker built on the SDK. Like the SDK it is a file dependency from `vendor/supertext-plugin-health/`. Never edit it: fix it in Commando-Center-Supertext-Translation/plugin-health and copy it again:
+[Supertext Plugin Health](https://github.com/Supertext/PluginHealth-Supertext-Translation/tree/main/plugin-health) (npm name `supertext-plugin-health`, 0.4.0, tag `plugin-health-v0.4.0`) sends the version reports and the API key check result to the Supertext Commando Center (`InstallationReporter`, `reportsEnabled()`; its ping answer isn't used, the app is hosted). `src/reporting.ts` passes it `SDK_VERSION` and a key checker built on the SDK. Like the SDK it is a file dependency from `vendor/supertext-plugin-health/`. Never edit it: fix it in PluginHealth-Supertext-Translation/plugin-health and copy it again:
 
 ```bash
 scripts/vendor-plugin-health.sh <tag>                          # e.g. plugin-health-v0.4.0 (default: main)
@@ -193,7 +193,7 @@ The stand-in (`tests/standin/supertext.ts`) accepts only `Languages.TARGETS` (el
 
 ## Commando Center
 
-Version reports, the automatic API key check and the key status go to the Supertext Commando Center ([Commando-Center-Supertext-Translation](https://github.com/Supertext/Commando-Center-Supertext-Translation) → `docs/DEVELOPER.md` → *Report protocol*) through Plugin Health's `InstallationReporter` with the SDK's `checkApiKey()`. `src/reporting.ts` is the glue:
+Version reports, the automatic API key check and the key status go to the Supertext Commando Center ([PluginHealth-Supertext-Translation](https://github.com/Supertext/PluginHealth-Supertext-Translation) → `docs/DEVELOPER.md` → *Report protocol*) through Plugin Health's `InstallationReporter` with the SDK's `checkApiKey()`. `src/reporting.ts` is the glue:
 
 - **One installation per connected HubSpot account.** Site URL `https://app.hubspot.com/settings/<account ID>` (`siteUrl()`: an account may host several websites or none; the hub ID is stable and not personal), plugin `HubSpot-Supertext-Translation` with the version from `package.json`, system `HubSpot` without a version, runtime Node.js and `SDK_VERSION`. A hosted app: **no ping endpoint and no `callbackUrl`**.
 - **State:** Plugin Health's `ReporterState` JSON in `Account.reporter` (the `data` JSONB of `accounts`). Only `Store.saveReporterState()` writes it; `saveAccount()` keeps the stored one. Calls are serialized per account.
