@@ -1,5 +1,7 @@
 # Supertext Translation for HubSpot
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17901/badge)](https://www.bestpractices.dev/projects/17901)
+
 Translate your HubSpot content with [Supertext](https://www.supertext.com) AI: website pages, landing pages, blog posts, marketing emails and knowledge base articles. Each language becomes its own version in HubSpot, saved as a draft for you to review and publish (or published right away, if you choose). Pages and blog posts become HubSpot language variants of the original (one multi-language group); emails get one copy per language; articles a linked translation.
 
 ![Demo: the website page About us picked on the Translate page, German ticked, Translate with Supertext, and the German draft created in HubSpot](docs/images/demo.gif)
@@ -111,6 +113,8 @@ Supertext offers AI and professional translation plugins for these systems:
 ## Support
 
 Questions, problems or ideas? Use the [Supertext support form](https://integrations.supertext.com/en/support?platform=hubspot): describe what happened and you get an answer by email, in your language. Requests are tracked as issues in this repository, without your name and email address. Developers are welcome to open issues and pull requests here directly. Security issues: see [SECURITY.md](SECURITY.md).
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
