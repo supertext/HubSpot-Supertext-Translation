@@ -154,7 +154,7 @@ export class SupertextClient {
   /** The platform API's client (reviewed translation needs API v2). */
   private platform(): SdkClientV2 {
     if (this.options.classic) {
-      throw new SupertextError('Reviewed translation needs the platform API: untick Classic API under Settings.', 'reviewNeedsPlatform');
+      throw new SupertextError('Expert review needs the platform API: untick Classic API under Settings.', 'reviewNeedsPlatform');
     }
     return this.client as SdkClientV2;
   }

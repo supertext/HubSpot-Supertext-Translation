@@ -105,7 +105,7 @@ export const reviewsAvailable = (client: Pick<SupertextClient, 'classic'>): bool
 export async function quoteReview(deps: ReviewDeps, account: Account, request: QuoteRequest): Promise<ReviewQuote> {
   const supertext = deps.supertext(account);
   if (!reviewsAvailable(supertext)) {
-    throw new LocalizedError('Reviewed translation needs the platform API: untick Classic API under Settings.', 'reviewNeedsPlatform');
+    throw new LocalizedError('Expert review needs the platform API: untick Classic API under Settings.', 'reviewNeedsPlatform');
   }
   const itemIds = [...new Set(request.itemIds)];
   const languages = [...new Set(request.languages)];

@@ -4,7 +4,7 @@ All notable changes to Supertext Translation for HubSpot.
 
 ## Unreleased
 
-- Added: **Reviewed translation (AI + linguist)** on the Translate page, with the platform API: Supertext's AI translation checked by a linguist, without a briefing *Verification*, with one *Optimisation*. *Get price* shows the price, words and expected delivery; *Order* places one order per language. Delivered reviews are written into HubSpot automatically through a signed Supertext webhook, or with *Update status* on the History tab, which lists every reviewed translation. Supertext SDK 0.8.2.
+- Added: **Expert review** on the Translate page, with the platform API: a Supertext expert checks and corrects the AI translation, without a briefing *Verification*, with one *Optimisation*. *Get price* shows the price, words and expected delivery; *Order* places one order per language. Delivered reviews are written into HubSpot automatically through a signed Supertext webhook, or with *Update status* on the History tab, which lists every expert review. Supertext SDK 0.8.2.
 - Changed: with *Classic API* unticked, Settings hides the Classic-only *Translation review* column (the ticks are kept) instead of explaining it doesn't apply.
 
 ## 1.6.1 — 2026-11-30
