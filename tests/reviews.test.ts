@@ -22,7 +22,7 @@ async function quote(env: Env, body: Record<string, unknown> = {}) {
   return { status: response.status, json: (await response.json()) as Record<string, unknown> & { token?: string; error?: { code?: string; message?: string } } };
 }
 
-describe('reviewed translation (AI + linguist)', () => {
+describe('expert review', () => {
   it('is offered only with the platform API', async () => {
     const env = setup();
     await env.connect();
@@ -40,7 +40,7 @@ describe('reviewed translation (AI + linguist)', () => {
     const env = await platform();
     const priced = await quote(env, { briefing: 'Keep "Bean-to-Bar" in English.' });
     expect(priced.status).toBe(200);
-    expect(priced.json.summary).toMatch(/CHF.*48.*Optimisation/);
+    expect(priced.json.summary).toMatch(/CHF.*48.*Expert review, optimised/);
     expect(env.supertext.fused.quotes).toBe(1);
 
     const ordered = await env.api('POST', '/api/reviews', { token: priced.json.token });
@@ -88,7 +88,7 @@ describe('reviewed translation (AI + linguist)', () => {
   it('writes with Update status when Supertext can not call the app, and reports failures', async () => {
     const env = await platform();
     const priced = await quote(env, { languages: ['de-ch', 'fr-ch'] });
-    expect(priced.json.summary).toMatch(/Verification/);
+    expect(priced.json.summary).toMatch(/\(Expert review\)/);
     await env.api('POST', '/api/reviews', { token: priced.json.token });
     const orders = [...env.supertext.fused.orders.values()];
     expect(orders.map((o) => o.target).sort()).toEqual(['de-CH', 'fr-CH']);

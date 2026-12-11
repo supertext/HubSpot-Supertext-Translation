@@ -123,7 +123,7 @@
     });
     updateButton();
 
-    // Reviewed translation: a price first, then the order at exactly that price.
+    // Expert review: a price first, then the order at exactly that price.
     var reviewQuote = document.getElementById('review-quote');
     if (reviewQuote) {
       var reviewOrder = document.getElementById('review-order');
@@ -131,6 +131,13 @@
       var reviewSkipped = document.getElementById('review-skipped');
       var reviewDone = document.getElementById('review-done');
       var briefing = document.getElementById('review-briefing');
+      // Optimise your review (Supertext's Optimisation): the briefing box appears and is sent.
+      var optimise = document.getElementById('review-optimise');
+      var briefingField = document.getElementById('review-briefing-field');
+      optimise.addEventListener('change', function () {
+        briefingField.hidden = !optimise.checked;
+        if (optimise.checked) briefing.focus();
+      });
       var reviewToken = '';
       var forgetQuote = function () {
         reviewToken = '';
@@ -148,13 +155,17 @@
           reviewMessage.textContent = reviewQuote.getAttribute('data-select');
           return;
         }
+        if (optimise.checked && !briefing.value.trim()) {
+          reviewMessage.textContent = reviewQuote.getAttribute('data-briefing');
+          return;
+        }
         reviewQuote.disabled = true;
         reviewMessage.textContent = reviewQuote.getAttribute('data-quoting');
         api('POST', '/api/reviews/quote', {
           kind: form.getAttribute('data-kind'),
           itemIds: items,
           languages: languages,
-          briefing: briefing.value,
+          briefing: optimise.checked ? briefing.value : '',
         }).then(function (result) {
           reviewQuote.disabled = false;
           if (!result.ok) {

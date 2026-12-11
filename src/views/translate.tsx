@@ -301,11 +301,17 @@ export function TranslatePage(props: TranslatePageProps) {
                 <div id="review-section">
                   <h2>{t.t('review.heading')}</h2>
                   <p class="muted">{t.t('review.intro')}</p>
-                  <label for="review-briefing">{t.t('review.briefing')}</label>
-                  <textarea id="review-briefing" rows={3} maxlength={2000} placeholder={t.t('review.briefingPlaceholder')}></textarea>
-                  <p class="help">{t.t('review.briefingHelp')}</p>
+                  <label class="inline">
+                    <input type="checkbox" id="review-optimise" />
+                    {t.t('review.optimise')}
+                  </label>
+                  <p class="help">{t.t('review.optimiseHelp')}</p>
+                  <div id="review-briefing-field" hidden>
+                    <label for="review-briefing" class="visually-hidden">{t.t('review.briefing')}</label>
+                    <textarea id="review-briefing" rows={3} maxlength={2000} placeholder={t.t('review.briefingPlaceholder')}></textarea>
+                  </div>
                   <div class="actions">
-                    <button type="button" id="review-quote" data-select={t.t('translate.selectSomething')} data-quoting={t.t('review.quoting')}>
+                    <button type="button" id="review-quote" data-select={t.t('translate.selectSomething')} data-quoting={t.t('review.quoting')} data-briefing={t.t('review.needsBriefing')}>
                       {t.t('review.getPrice')}
                     </button>
                     <button type="button" id="review-order" class="primary" hidden data-ordering={t.t('review.ordering')}></button>

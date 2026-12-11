@@ -4,6 +4,7 @@ All notable changes to Supertext Translation for HubSpot.
 
 ## Unreleased
 
+- Changed: **Expert review**, as on Supertext's platform: the checkbox *Optimise your review* ("A more detailed review with stylistic fixes.") shows the briefing box "Brief your reviewer on your tone, audience or brand voice"; the price line and the History name the service *Expert review* or *Expert review, optimised*.
 - Added: **Expert review** on the Translate page, with the platform API: a Supertext expert checks and corrects the AI translation, without a briefing *Verification*, with one *Optimisation*. *Get price* shows the price, words and expected delivery; *Order* places one order per language. Delivered reviews are written into HubSpot automatically through a signed Supertext webhook, or with *Update status* on the History tab, which lists every expert review. Supertext SDK 0.8.2.
 - Changed: with *Classic API* unticked, Settings hides the Classic-only *Translation review* column (the ticks are kept) instead of explaining it doesn't apply.
 

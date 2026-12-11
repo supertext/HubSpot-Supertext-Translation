@@ -61,9 +61,9 @@ The app loads the list from HubSpot once and keeps it for a minute, so searching
 With the **platform API** (*Classic API* unticked under Settings), the Translate page has a fourth section, **Expert review**: a Supertext expert checks and corrects the AI translation before it comes back.
 
 1. Tick the items (up to 50) and the languages, as for a translation.
-2. Optionally type a **briefing** (what the text is for, terms to keep, tone). Without one the expert **checks and corrects** the AI translation (*Verification*); with one, they **optimise** it for your briefing (*Optimisation*, a different price).
+2. Optionally tick **Optimise your review** for a more detailed review with stylistic fixes (*Optimisation*, a different price) and brief your reviewer on your tone, audience or brand voice in the box that appears. Unticked, the expert **checks and corrects** the AI translation (*Verification*).
 3. Click **Get price**. The app shows the price, the words, the service and the expected delivery, e.g. *CHF 48.00 for 820 words (Verification), expected by 8 December 2026 at 14:00.* Items that are left out (the language of the item itself, a review already on its way into that language) are listed below. The selected items go into one order per language.
-4. Click **Order for CHF 48.00** to order at that price. Changing the items, the languages or the briefing hides the button until you get a new price; a price is valid for an hour and orders once.
+4. Click **Order for CHF 48.00** to order at that price. Changing the items, the languages, *Optimise your review* or the briefing hides the button until you get a new price; a price is valid for an hour and orders once.
 
 When the expert is done, the versions are written into HubSpot like any translation (made if missing, overwriting existing drafts; published right away only with *Publish translations right away*). The **History** tab lists the expert reviews with their items, language, service, price and status (*With the linguist*, *Written*, *Failed* with the reason); **Update status** asks Supertext about the open ones, in case a delivery didn't reach the app.
 

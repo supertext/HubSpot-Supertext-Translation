@@ -120,7 +120,7 @@ function Reviews(props: { ctx: PageContext; reviews: Review[]; checked?: 'checke
                     </ul>
                   </td>
                   <td>{review.language}</td>
-                  <td>{review.service}</td>
+                  <td>{t.t(/optim/i.test(review.service) ? 'review.serviceOptimised' : 'review.serviceExpert')}</td>
                   <td>{new Intl.NumberFormat(t.locale, { style: 'currency', currency: review.currency || 'CHF' }).format(review.price)}</td>
                   <td>
                     {t.t(`review.state.${review.status}` as MessageKey)}

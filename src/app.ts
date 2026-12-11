@@ -497,7 +497,7 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
       const due = new Intl.DateTimeFormat(t.locale, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(quote.due));
       return c.json({
         token: quote.token,
-        summary: t.t('review.price', { price, words: String(quote.words), service: quote.service, due }),
+        summary: t.t('review.price', { price, words: String(quote.words), service: t.t(typeof body.briefing === 'string' && body.briefing.trim() ? 'review.serviceOptimised' : 'review.serviceExpert'), due }),
         orderLabel: t.t('review.order', { price }),
         skipped: quote.skipped.map((s) => t.t('review.skipped', { name: s.name, reason: t.error({ code: s.reason, message: s.reason }) })),
       });
