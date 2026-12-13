@@ -1,0 +1,91 @@
+# Strix AI penetration test (pilot; project doc claude/security-audits.md): AI agents attack the built
+# app against the stand-in HubSpot and Supertext APIs, logged in, with the source code (scripts/strix.sh).
+# Started by hand only: every run costs LLM tokens and its results differ from run to run.
+# This repo is public, so the results (working exploits) are uploaded only encrypted with the secret
+# STRIX_REPORT_PASSPHRASE, and the log shows counts only. Decrypt:
+#   gpg --decrypt strix-results.tar.gz.gpg | tar -xz
+# The LLM key is the organisation secret ANTHROPIC_API_KEY.
+name: Strix pentest
+
+on:
+  workflow_dispatch:
+    inputs:
+      scan_mode:
+        description: 'quick, standard or deep'
+        type: choice
+        options: [quick, standard, deep]
+        default: standard
+      max_budget:
+        description: 'Maximum LLM cost in USD'
+        default: '20'
+      model:
+        description: 'LLM (Strix model name)'
+        default: 'anthropic/claude-sonnet-5-5'
+
+permissions:
+  contents: read
+
+jobs:
+  strix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Check the secrets
+        env:
+          PASSPHRASE: ${{ secrets.STRIX_REPORT_PASSPHRASE }}
+          LLM_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          [ -n "$PASSPHRASE" ] || { echo "::error::Set the repository secret STRIX_REPORT_PASSPHRASE first (the results are encrypted with it)."; exit 1; }
+          [ -n "$LLM_API_KEY" ] || { echo "::error::The secret ANTHROPIC_API_KEY is not available to this repository."; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: npm run build
+      - name: Install Strix
+        run: |
+          pipx install strix-agent==1.8.0
+          # The sandbox image Strix 1.8.0 uses, pinned by digest and tagged as Strix expects it.
+          image=ghcr.io/usestrix/strix-sandbox
+          docker pull "$image@sha256:3f1bf575830745935d8102aadcf70de66e4c3df174ecc375c715c51bf81ca719"
+          docker tag "$image@sha256:3f1bf575830745935d8102aadcf70de66e4c3df174ecc375c715c51bf81ca719" "$image:1.4.2"
+      - name: Strix, logged in, against the stand-ins
+        env:
+          STRIX_LLM: ${{ inputs.model }}
+          LLM_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          STRIX_SCAN_MODE: ${{ inputs.scan_mode }}
+          STRIX_MAX_BUDGET: ${{ inputs.max_budget }}
+          STRIX_TELEMETRY: 'false'
+          STRIX_NO_UPDATE_CHECK: '1'
+        run: |
+          status=0
+          bash scripts/strix.sh > strix.log 2>&1 || status=$?
+          mkdir -p strix_runs
+          mv strix.log strix_runs/
+          findings=$(find strix_runs -name vulnerabilities.json -exec jq 'length' {} + 2>/dev/null | paste -sd+ | bc)
+          echo "Strix exit code $status, findings: ${findings:-0} (details only in the encrypted artifact)"
+          echo "Strix exit code $status, findings: ${findings:-0}. Details: the encrypted artifact strix-results." >> "$GITHUB_STEP_SUMMARY"
+          # 0: nothing found, 2: findings (the run itself worked); anything else: the run failed.
+          [ "$status" = 0 ] || [ "$status" = 2 ]
+      - name: Encrypt the results
+        if: always()
+        env:
+          PASSPHRASE: ${{ secrets.STRIX_REPORT_PASSPHRASE }}
+        run: |
+          [ -d strix_runs ] || exit 0
+          tar -czf - strix_runs | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 -o strix-results.tar.gz.gpg 3<<< "$PASSPHRASE"
+          rm -rf strix_runs
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: strix-results
+          path: strix-results.tar.gz.gpg
+          if-no-files-found: ignore
+          retention-days: 14

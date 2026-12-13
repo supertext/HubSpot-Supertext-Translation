@@ -7,3 +7,4 @@ tests/docs/movie/out/
 tests/docs/movie/voice/
 /tests/e2e/artifacts/
 zap-report/
+strix_runs/
