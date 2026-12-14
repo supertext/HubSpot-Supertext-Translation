@@ -39,9 +39,9 @@ describe('message files', () => {
   }
 
   it('keeps the agreed wording of the main action', () => {
-    expect(MESSAGES.de['translate.submit']).toBe('Mit Supertext übersetzen');
-    expect(MESSAGES.fr['translate.submit']).toBe('Traduire avec Supertext');
-    expect(MESSAGES.it['translate.submit']).toBe('Traduci con Supertext');
+    expect(MESSAGES.de['translate.submit']).toBe('Mit Supertext AI übersetzen');
+    expect(MESSAGES.fr['translate.submit']).toBe('Traduire avec Supertext AI');
+    expect(MESSAGES.it['translate.submit']).toBe('Traduci con Supertext AI');
   });
 });
 
@@ -57,8 +57,8 @@ describe('locale', () => {
 
 describe('translator', () => {
   it('fills placeholders and picks plural forms', () => {
-    expect(translator('de').tn('translate.submitCount', 2)).toBe('In 2 Sprachen mit Supertext übersetzen');
-    expect(translator('fr').tn('translate.submitCount', 1)).toBe('Traduire dans 1 langue avec Supertext');
+    expect(translator('de').tn('translate.submitCount', 2)).toBe('In 2 Sprachen mit Supertext AI übersetzen');
+    expect(translator('fr').tn('translate.submitCount', 1)).toBe('Traduire dans 1 langue avec Supertext AI');
   });
 
   it("translates errors and keeps the service's own detail", async () => {

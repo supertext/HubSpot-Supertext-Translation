@@ -13,6 +13,11 @@ export interface PageContext {
   accountName?: string;
   /** The HubSpot login of the session (shown with a Log out button). */
   userName?: string;
+  /**
+   * A Supertext API key is configured for the account (its own or the server's, for either API):
+   * Supertext translates, so the file route (Export for translation, Import translation) is hidden.
+   */
+  hasKey?: boolean;
 }
 
 export const SIGNUP_URL = 'https://www.supertext.com/person/en/account/signin';
@@ -74,9 +79,11 @@ export function Layout(props: { ctx: PageContext; title: string; children: Child
               <a href="/" class={ctx.page === 'translate' ? 'tab active' : 'tab'}>
                 {t.t('nav.translate')}
               </a>
-              <a href="/import" class={ctx.page === 'import' ? 'tab active' : 'tab'}>
-                {t.t('nav.import')}
-              </a>
+              {(!ctx.hasKey || ctx.page === 'import') && (
+                <a href="/import" class={ctx.page === 'import' ? 'tab active' : 'tab'}>
+                  {t.t('nav.import')}
+                </a>
+              )}
               <a href="/links" class={ctx.page === 'links' ? 'tab active' : 'tab'}>
                 {t.t('nav.links')}
               </a>
@@ -90,8 +97,8 @@ export function Layout(props: { ctx: PageContext; title: string; children: Child
           )}
           <span class="spacer"></span>
           {ctx.accountName && (
-            <span class="account" title={ctx.userName}>
-              {ctx.userName ? `${ctx.userName} · ${ctx.accountName}` : ctx.accountName}
+            <span class="account" title={ctx.accountName}>
+              {ctx.userName || ctx.accountName}
             </span>
           )}
           {ctx.csrf && (

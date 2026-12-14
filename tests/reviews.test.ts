@@ -36,6 +36,32 @@ describe('expert review', () => {
     expect(await (await env.request('/?kind=site-page')).text()).toContain('id="review-section"');
   });
 
+  it('prices Optimise your review as soon as it is ticked, and orders with the briefing written by then', async () => {
+    const env = await platform();
+    // The page asks for the price by itself: no Get price button.
+    const page = await (await env.request('/?kind=site-page')).text();
+    expect(page).toContain('id="review-section"');
+    expect(page).not.toContain('id="review-quote"');
+
+    const priced = await quote(env, { optimise: true });
+    expect(priced.status).toBe(200);
+    expect(priced.json.summary).toMatch(/Expert review, optimised/);
+    // No briefing yet: refused, and the price stays valid.
+    const without = await env.api('POST', '/api/reviews', { token: priced.json.token });
+    expect(without.status).toBe(400);
+    expect(((await without.json()) as { error: { code: string } }).error.code).toBe('reviewNeedsBriefing');
+    expect(env.supertext.fused.orders.size).toBe(0);
+    // With the briefing: ordered with it, never with the placeholder the price was got with.
+    const ordered = await env.api('POST', '/api/reviews', { token: priced.json.token, briefing: 'Friendly, for chocolate lovers.' });
+    expect(await ordered.json()).toMatchObject({ ordered: 1 });
+    const [[, order]] = [...env.supertext.fused.orders];
+    expect(order.briefing).toBe('Friendly, for chocolate lovers.');
+
+    // Unticked: Verification, without a briefing.
+    const plain = await quote(env, { itemIds: ['102'] });
+    expect(plain.json.summary).toMatch(/\(Expert review\)/);
+  });
+
   it('quotes, orders once, and writes the delivered review through the signed webhook', async () => {
     const env = await platform();
     const priced = await quote(env, { briefing: 'Keep "Bean-to-Bar" in English.' });

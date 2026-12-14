@@ -59,6 +59,8 @@ interface StoredQuote {
   user: string;
   kind: Kind;
   briefing: string | null;
+  /** Optimise your review: the briefing given with the order replaces the one priced with. */
+  optimise: boolean;
   files: QuotedFile[];
   expires: number;
 }
@@ -84,9 +86,18 @@ export interface QuoteRequest {
   itemIds: string[];
   languages: string[];
   briefing?: string;
+  /**
+   * Optimise your review (Supertext's Optimisation). The price comes as soon as the box is ticked,
+   * before a briefing is written: the quote then prices Optimisation with PRICING_BRIEFING, and the
+   * order needs the real briefing (placeReview).
+   */
+  optimise?: boolean;
   /** Who asks: only they can order it. */
   user: string;
 }
+
+/** Stands in for a briefing not written yet, only to price Optimisation (never ordered with it). */
+export const PRICING_BRIEFING = 'Optimisation';
 
 export const briefingOf = (text: string | undefined | null): string | null => {
   const trimmed = (text ?? '').trim();
@@ -111,7 +122,8 @@ export async function quoteReview(deps: ReviewDeps, account: Account, request: Q
   const languages = [...new Set(request.languages)];
   if (itemIds.length === 0 || languages.length === 0) throw new LocalizedError('Select an item and at least one language.', 'select');
   if (itemIds.length > MAX_BATCH) throw new LocalizedError(`Select at most ${MAX_BATCH} items.`, 'tooMany', { max: MAX_BATCH });
-  const briefing = briefingOf(request.briefing);
+  const optimise = Boolean(request.optimise) || briefingOf(request.briefing) !== null;
+  const briefing = optimise ? (briefingOf(request.briefing) ?? PRICING_BRIEFING) : null;
   const skipped: ReviewQuote['skipped'] = [];
   const open = await openItems(deps.store, account.accountId);
 
@@ -199,7 +211,7 @@ export async function quoteReview(deps: ReviewDeps, account: Account, request: Q
   const now = (deps.now ?? Date.now)();
   for (const [token, stored] of quotes) if (stored.expires < now) quotes.delete(token);
   const token = randomBytes(24).toString('base64url');
-  quotes.set(token, { accountId: account.accountId, user: request.user, kind: request.kind, briefing, files: supertextFiles, expires: now + QUOTE_TTL_MS });
+  quotes.set(token, { accountId: account.accountId, user: request.user, kind: request.kind, briefing, optimise, files: supertextFiles, expires: now + QUOTE_TTL_MS });
   const seconds = Math.max(...supertextFiles.map((f) => f.seconds));
   return {
     token,
@@ -220,11 +232,20 @@ export async function placeReview(
   account: Account,
   token: string,
   user: string,
+  /** The briefing as it is now (Optimise your review): replaces the one the price was got with. */
+  briefingNow?: string,
 ): Promise<{ reviews: Review[]; errors: ReturnType<typeof errorInfo>[] }> {
   const stored = quotes.get(token);
   const now = (deps.now ?? Date.now)();
   if (!stored || stored.accountId !== account.accountId || stored.user !== user || stored.expires < now) {
-    throw new LocalizedError('The price is no longer valid. Get a new price.', 'reviewQuoteExpired');
+    throw new LocalizedError('The price is no longer valid. Check the new price and order again.', 'reviewQuoteExpired');
+  }
+  if (stored.optimise) {
+    // The order carries the briefing written by now; the placeholder of the price is never sent.
+    const written = briefingOf(briefingNow) ?? (stored.briefing !== PRICING_BRIEFING ? stored.briefing : null);
+    if (!written) throw new LocalizedError('An optimised review needs a briefing for your reviewer.', 'reviewNeedsBriefing');
+    stored.briefing = written;
+    stored.files = stored.files.map((file) => ({ ...file, briefing: written }));
   }
   // One order per quote: a second click must not order again.
   quotes.delete(token);

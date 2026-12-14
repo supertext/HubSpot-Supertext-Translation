@@ -271,6 +271,8 @@ export function TranslatePage(props: TranslatePageProps) {
                 <span id="form-message" class="muted" role="status"></span>
               </div>
 
+              {/* Without an API key only: with one, Supertext translates (and expert review is offered). */}
+              {!props.hasKey && (
               <div id="export-section">
               <h2>{t.t('export.heading')}</h2>
               <p class="muted">{t.t('export.intro')}</p>
@@ -298,9 +300,15 @@ export function TranslatePage(props: TranslatePageProps) {
                 <span id="export-message" class="muted" role="status"></span>
               </div>
               </div>
+              )}
 
               {props.reviews && (
-                <div id="review-section">
+                <div
+                  id="review-section"
+                  data-select={t.t('translate.selectSomething')}
+                  data-quoting={t.t('review.quoting')}
+                  data-briefing={t.t('review.needsBriefing')}
+                >
                   <h2>{t.t('review.heading')}</h2>
                   <p class="muted">{t.t('review.intro')}</p>
                   <label class="inline">
@@ -313,9 +321,6 @@ export function TranslatePage(props: TranslatePageProps) {
                     <textarea id="review-briefing" rows={3} maxlength={2000} placeholder={t.t('review.briefingPlaceholder')}></textarea>
                   </div>
                   <div class="actions">
-                    <button type="button" id="review-quote" data-select={t.t('translate.selectSomething')} data-quoting={t.t('review.quoting')} data-briefing={t.t('review.needsBriefing')}>
-                      {t.t('review.getPrice')}
-                    </button>
                     <button type="button" id="review-order" class="primary" hidden data-ordering={t.t('review.ordering')}></button>
                     <span id="review-message" class="muted" role="status"></span>
                   </div>

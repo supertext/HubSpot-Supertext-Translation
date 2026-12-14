@@ -230,12 +230,15 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
     csrf: session ? sessions.csrf(session.cookie) : '',
     accountName: session?.account.accountName || session?.account.accountId,
     userName: session?.user?.user || undefined,
+    hasKey: session ? hasKey(session.account) : undefined,
   });
 
   // Per account: Test connection 10 times a minute, starting translations 30 times a minute,
   // and at most MAX_RUNNING_JOBS translations running at once.
   const keyChecks = new RateLimiter(10, 60_000, deps.now);
   const jobStarts = new RateLimiter(30, 60_000, deps.now);
+  // Expert review prices come by themselves as the selection changes: their own, larger budget.
+  const reviewQuotes = new RateLimiter(60, 60_000, deps.now);
   const tooMany = (c: Context) =>
     c.json({ error: { ...errorInfo(new LocalizedError('Too many requests. Please wait a minute.', 'tooManyRequests')), message: tr(c).t('error.tooManyRequests') } }, 429);
 
@@ -473,7 +476,7 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
     const session = await apiSession(c, true);
     if (session instanceof Response) return session;
     const { account } = session;
-    const body = (await c.req.json().catch(() => ({}))) as { kind?: string; itemIds?: unknown; languages?: unknown; briefing?: unknown };
+    const body = (await c.req.json().catch(() => ({}))) as { kind?: string; itemIds?: unknown; languages?: unknown; briefing?: unknown; optimise?: unknown };
     const kind = typeof body.kind === 'string' && isKind(body.kind) ? body.kind : undefined;
     const itemIds = Array.isArray(body.itemIds) ? body.itemIds.filter((id): id is string => typeof id === 'string' && /^[\w-]{1,40}$/.test(id)) : [];
     const languages = Array.isArray(body.languages) ? body.languages.filter((code): code is string => typeof code === 'string' && account.targets.includes(code)) : [];
@@ -484,22 +487,24 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
       return c.json({ error: { message: 'The knowledge base is not connected.', code: 'hubspotForbidden' } }, 400);
     }
     if (!hasKey(account)) return c.json({ error: errorInfo(new LocalizedError('No Supertext API key configured.', 'noApiKey')) }, 400);
-    if (!jobStarts.take(account.accountId)) return tooMany(c);
+    if (!reviewQuotes.take(account.accountId)) return tooMany(c);
     onRequest(account);
     const t = tr(c);
+    const optimise = body.optimise === true || (typeof body.briefing === 'string' && body.briefing.trim() !== '');
     try {
       const quote = await quoteReview(reviewDeps, account, {
         kind,
         itemIds,
         languages,
         briefing: typeof body.briefing === 'string' ? body.briefing : undefined,
+        optimise,
         user: sessionUser(session.user),
       });
       const price = new Intl.NumberFormat(t.locale, { style: 'currency', currency: quote.currency || 'CHF' }).format(quote.price);
       const due = new Intl.DateTimeFormat(t.locale, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(quote.due));
       return c.json({
         token: quote.token,
-        summary: t.t('review.price', { price, words: String(quote.words), service: t.t(typeof body.briefing === 'string' && body.briefing.trim() ? 'review.serviceOptimised' : 'review.serviceExpert'), due }),
+        summary: t.t('review.price', { price, words: String(quote.words), service: t.t(optimise ? 'review.serviceOptimised' : 'review.serviceExpert'), due }),
         orderLabel: t.t('review.order', { price }),
         skipped: quote.skipped.map((s) => t.t('review.skipped', { name: s.name, reason: t.error({ code: s.reason, message: s.reason }) })),
       });
@@ -513,10 +518,16 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
     const session = await apiSession(c, true);
     if (session instanceof Response) return session;
     const { account } = session;
-    const body = (await c.req.json().catch(() => ({}))) as { token?: unknown };
+    const body = (await c.req.json().catch(() => ({}))) as { token?: unknown; briefing?: unknown };
     const t = tr(c);
     try {
-      const { reviews, errors } = await placeReview(reviewDeps, account, typeof body.token === 'string' ? body.token : '', sessionUser(session.user));
+      const { reviews, errors } = await placeReview(
+        reviewDeps,
+        account,
+        typeof body.token === 'string' ? body.token : '',
+        sessionUser(session.user),
+        typeof body.briefing === 'string' ? body.briefing : undefined,
+      );
       return c.json({
         ordered: reviews.length,
         message: reviews.length > 0 ? t.t('review.orderedMessage') : '',

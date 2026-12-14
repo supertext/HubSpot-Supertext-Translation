@@ -171,6 +171,10 @@ await page.click('#test-button');
 await page.waitForSelector('#test-result.ok, #test-result.failed', { timeout: 60_000 });
 check('settings: Test connection against the real API', (await page.locator('#test-result.ok').count()) === 1, (await page.locator('#test-result').textContent())?.trim());
 await page.screenshot({ path: `${artifacts}settings.png`, fullPage: true });
+// With a key, Supertext translates: the file route (Export for translation, Import translation) is hidden.
+await page.goto(`${appUrl}/?kind=site-page&lang=en`);
+check('translate: no Export for translation with an API key', (await page.locator('#export-section').count()) === 0);
+check('translate: no Import translation tab with an API key', (await page.locator('a[href="/import"]').count()) === 0);
 
 // --- Translating on the Translate page ------------------------------------------------------
 /** `failed`: how many results are expected to fail (an item the stand-in refuses on purpose). */

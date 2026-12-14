@@ -1207,6 +1207,32 @@ describe('Classic API and the platform API', () => {
     expect(job.items[0]).toMatchObject({ state: 'failed', error: { code: 'insufficientCredit' } });
   });
 
+  it('offers Export for translation and Import translation only while no API key is configured', async () => {
+    const env = setup({ SUPERTEXT_API_KEY_ACCOUNT: '' });
+    await env.connect();
+    await env.saveSettings(STANDARD_SETTINGS);
+    const keyless = await (await env.request('/?kind=site-page')).text();
+    expect(keyless).toContain('id="export-section"');
+    expect(keyless).toContain('href="/import"');
+    await env.saveSettings([...STANDARD_SETTINGS, ['apiKey', 'my-key']]);
+    const keyed = await (await env.request('/?kind=site-page')).text();
+    expect(keyed).not.toContain('id="export-section"');
+    expect(keyed).not.toContain('href="/import"');
+    expect(keyed).toContain('Translate with Supertext AI');
+    // The server's key counts too.
+    const server = setup();
+    await server.connect();
+    await server.saveSettings(STANDARD_SETTINGS);
+    expect(await (await server.request('/?kind=site-page')).text()).not.toContain('id="export-section"');
+  });
+
+  it('shows the HubSpot user in the top bar, with the account in the tooltip', async () => {
+    const env = setup();
+    await env.connect();
+    const html = await (await env.request('/settings')).text();
+    expect(html).toMatch(/<span class="account" title="[^"]+">[^<·]+<\/span>/);
+  });
+
   it('offers Remove the saved key as a link next to the key, with a tooltip, and removes it', async () => {
     const env = setup();
     await env.connect();

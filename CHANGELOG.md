@@ -4,6 +4,10 @@ All notable changes to Supertext Translation for HubSpot.
 
 ## Unreleased
 
+- Changed: *Export for translation* and *Import translation* are shown only while no Supertext API key is configured (the account's own or the server's, for either API); with a key, Supertext translates.
+- Changed: the top bar shows the HubSpot user without the account's domain (it is in the tooltip).
+- Changed: the translate button reads *Translate … with Supertext AI*.
+- Changed: Expert review gets its price by itself whenever the items, the languages or *Optimise your review* change (the *Get price* button is gone); the briefing goes with the order and no longer asks for a new price. The briefing box is as wide as the section.
 - Changed: *Remove the saved key* is now a link next to the API key field, with a tooltip saying what it is for, and asks before removing the key (it was a checkbox further down).
 - Security: node-html-parser 9.0.22 (css-select 7, css-what 8.1.0), which fixes a moderate css-what advisory.
 - New: *Environment* under Settings → Supertext API key: Live (default), Staging or Testing, with the API address in use shown next to it; it follows *Classic API*. Translation review works on Live only.

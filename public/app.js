@@ -123,51 +123,45 @@
     });
     updateButton();
 
-    // Expert review: a price first, then the order at exactly that price.
-    var reviewQuote = document.getElementById('review-quote');
-    if (reviewQuote) {
+    // Expert review: the price comes by itself whenever the selection or *Optimise your review* changes,
+    // and the order is placed at exactly that price. The briefing goes with the order, so typing it
+    // doesn't change the price.
+    var reviewSection = document.getElementById('review-section');
+    if (reviewSection) {
       var reviewOrder = document.getElementById('review-order');
       var reviewMessage = document.getElementById('review-message');
       var reviewSkipped = document.getElementById('review-skipped');
       var reviewDone = document.getElementById('review-done');
       var briefing = document.getElementById('review-briefing');
-      // Optimise your review (Supertext's Optimisation): the briefing box appears and is sent.
       var optimise = document.getElementById('review-optimise');
       var briefingField = document.getElementById('review-briefing-field');
-      optimise.addEventListener('change', function () {
-        briefingField.hidden = !optimise.checked;
-        if (optimise.checked) briefing.focus();
-      });
       var reviewToken = '';
+      var quoteTimer = 0;
+      var quoteRun = 0;
       var forgetQuote = function () {
         reviewToken = '';
         reviewOrder.hidden = true;
+        reviewSkipped.textContent = '';
       };
-      form.addEventListener('change', forgetQuote);
-      briefing.addEventListener('input', forgetQuote);
-      reviewQuote.addEventListener('click', function () {
+      var requestQuote = function () {
+        var run = ++quoteRun;
         var items = checked(form, 'item');
         var languages = checked(form, 'language');
         forgetQuote();
-        reviewSkipped.textContent = '';
         reviewDone.hidden = true;
+        // Nothing chosen yet: no price, and no message either (the page asks for a selection elsewhere).
         if (items.length === 0 || languages.length === 0) {
-          reviewMessage.textContent = reviewQuote.getAttribute('data-select');
+          reviewMessage.textContent = '';
           return;
         }
-        if (optimise.checked && !briefing.value.trim()) {
-          reviewMessage.textContent = reviewQuote.getAttribute('data-briefing');
-          return;
-        }
-        reviewQuote.disabled = true;
-        reviewMessage.textContent = reviewQuote.getAttribute('data-quoting');
+        reviewMessage.textContent = reviewSection.getAttribute('data-quoting');
         api('POST', '/api/reviews/quote', {
           kind: form.getAttribute('data-kind'),
           itemIds: items,
           languages: languages,
-          briefing: optimise.checked ? briefing.value : '',
+          optimise: optimise.checked,
         }).then(function (result) {
-          reviewQuote.disabled = false;
+          if (run !== quoteRun) return; // a newer selection asked in the meantime
           if (!result.ok) {
             reviewMessage.textContent = (result.json.error && result.json.error.message) || 'Error';
             return;
@@ -182,19 +176,48 @@
             reviewSkipped.appendChild(li);
           });
         });
+      };
+      var scheduleQuote = function () {
+        window.clearTimeout(quoteTimer);
+        forgetQuote();
+        quoteTimer = window.setTimeout(requestQuote, 600);
+      };
+      optimise.addEventListener('change', function () {
+        briefingField.hidden = !optimise.checked;
+        if (optimise.checked) briefing.focus();
       });
+      // Items, languages and Optimise your review change the price; the briefing, the file format and the other boxes don't.
+      form.addEventListener('change', function (event) {
+        var target = event.target;
+        if (target === briefing) return;
+        if (target === optimise || target.id === 'select-all' || target.name === 'item' || target.name === 'language') scheduleQuote();
+      });
+      if (checked(form, 'item').length > 0 && checked(form, 'language').length > 0) scheduleQuote();
       reviewOrder.addEventListener('click', function () {
         if (!reviewToken) return;
+        if (optimise.checked && !briefing.value.trim()) {
+          reviewMessage.textContent = reviewSection.getAttribute('data-briefing');
+          briefing.focus();
+          return;
+        }
         var token = reviewToken;
+        var label = reviewOrder.textContent;
         reviewOrder.disabled = true;
         reviewOrder.textContent = reviewOrder.getAttribute('data-ordering');
-        api('POST', '/api/reviews', { token: token }).then(function (result) {
+        api('POST', '/api/reviews', { token: token, briefing: optimise.checked ? briefing.value : '' }).then(function (result) {
           reviewOrder.disabled = false;
-          forgetQuote();
+          reviewOrder.textContent = label;
           if (!result.ok) {
+            var code = result.json.error && result.json.error.code;
             reviewMessage.textContent = (result.json.error && result.json.error.message) || 'Error';
+            // An expired price: get a new one right away (the message says to check it).
+            if (code === 'reviewQuoteExpired') {
+              forgetQuote();
+              window.setTimeout(requestQuote, 1500);
+            }
             return;
           }
+          forgetQuote();
           reviewMessage.textContent = [result.json.message].concat(result.json.errors || []).filter(Boolean).join(' ');
           reviewDone.hidden = !result.json.ordered;
         });

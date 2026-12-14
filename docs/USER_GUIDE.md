@@ -11,9 +11,9 @@ You log in with HubSpot: open the app and click **Connect HubSpot** (for an acco
 1. Open the app and go to **Translate**.
 2. Under **Choose what to translate**, pick the kind of content — *Website pages*, *Landing pages*, *Blog posts*, *Marketing emails* or *Knowledge base* — and tick the item, or several (see [Translate many items at once](#translate-many-items-at-once)). The list shows each item's state in HubSpot and its language, and for each of your languages whether it has a version already: a green check opens that version in HubSpot's editor, a dashed circle means *Not translated* (the legend under the list says so too). The language columns are headed by HubSpot's language codes (`DE-CH`, `FR-CH` …); point at one to see the language's name.
 3. Under **Choose the languages**, tick the languages. The code next to each (e.g. `de-CH`) is the variant Supertext translates into.
-4. Click **Translate into 2 languages with Supertext**.
+4. Click **Translate into 2 languages with Supertext AI**.
 
-   ![Translate with Supertext: Website pages, the page About us selected, no versions yet; French (Switzerland) and German (Switzerland) ticked, German and Italian (Switzerland) not; Update existing versions ticked, with its warning; the button Translate into 2 languages with Supertext; below it 3. Or: Export for translation, with the file formats and Download file](images/translate-page.png)
+   ![Translate with Supertext: Website pages, the page About us selected, no versions yet; French (Switzerland) and German (Switzerland) ticked, German and Italian (Switzerland) not; Update existing versions ticked, with its warning; the button Translate into 2 languages with Supertext AI](images/translate-page.png)
 
 5. Each language takes a few seconds. The **Translation** box shows the result per language, with a link to each draft in HubSpot. You can leave the page meanwhile; the translation goes on.
 
@@ -39,9 +39,9 @@ The **History** tab lists every translation started in the app, newest first, 50
 
 ## Translate many items at once
 
-Tick up to **50 items** of one kind and translate them in one go: the button says, for example, **Translate 2 items into 3 languages with Supertext**. The box at the top of the table ticks every item on the page. The items are translated one after the other, each into all the ticked languages; the **Translation** box shows a row per item and a column per language, with a link to each draft. An item that fails (it was deleted in HubSpot, it is itself a language version, …) shows why in its row and the others still run.
+Tick up to **50 items** of one kind and translate them in one go: the button says, for example, **Translate 2 items into 3 languages with Supertext AI**. The box at the top of the table ticks every item on the page. The items are translated one after the other, each into all the ticked languages; the **Translation** box shows a row per item and a column per language, with a link to each draft. An item that fails (it was deleted in HubSpot, it is itself a language version, …) shows why in its row and the others still run.
 
-![Translate with Supertext: the pages About us and Contact ticked, 2 items selected, and the button Translate 2 items into 3 languages with Supertext](images/translate-batch.png)
+![Translate with Supertext: the pages About us and Contact ticked, 2 items selected, and the button Translate 2 items into 3 languages with Supertext AI](images/translate-batch.png)
 
 ![Translation of About us and 1 more: Done: 4 created, 2 updated, 0 kept, 0 failed; a row per page and a column per language, each with Open in HubSpot](images/batch-results.png)
 
@@ -58,18 +58,18 @@ The app loads the list from HubSpot once and keeps it for a minute, so searching
 
 ## Expert review
 
-With the **platform API** (*Classic API* unticked under Settings), the Translate page has a fourth section, **Expert review**: a Supertext expert checks and corrects the AI translation before it comes back.
+With the **platform API** (*Classic API* unticked under Settings), the Translate page has a third section, **Expert review** (in place of *Export for translation*, which is offered only without an API key): a Supertext expert checks and corrects the AI translation before it comes back.
 
 1. Tick the items (up to 50) and the languages, as for a translation.
-2. Optionally tick **Optimise your review** for a more detailed review with stylistic fixes (*Optimisation*, a different price) and brief your reviewer on your tone, audience or brand voice in the box that appears. Unticked, the expert **checks and corrects** the AI translation (*Verification*).
-3. Click **Get price**. The app shows the price, the words, the service and the expected delivery, e.g. *CHF 48.00 for 820 words (Verification), expected by 8 December 2026 at 14:00.* Items that are left out (the language of the item itself, a review already on its way into that language) are listed below. The selected items go into one order per language.
-4. Click **Order for CHF 48.00** to order at that price. Changing the items, the languages, *Optimise your review* or the briefing hides the button until you get a new price; a price is valid for an hour and orders once.
+2. The price comes by itself: the app shows the price, the words, the service and the expected delivery, e.g. *CHF 48.00 for 820 words (Verification), expected by 8 December 2026 at 14:00.* Items that are left out (the language of the item itself, a review already on its way into that language) are listed below. The selected items go into one order per language. Changing the items or the languages asks for a new price.
+3. Optionally tick **Optimise your review** for a more detailed review with stylistic fixes (*Optimisation*, a different price: it is recalculated as soon as you tick the box) and brief your reviewer on your tone, audience or brand voice in the box that appears. The briefing is needed for the order but doesn't change the price. Unticked, the expert **checks and corrects** the AI translation (*Verification*).
+4. Click **Order for CHF 48.00** to order at that price. A price is valid for an hour and orders once; if it has run out, the app gets a new one for you to check.
 
 When the expert is done, the versions are written into HubSpot like any translation (made if missing, overwriting existing drafts; published right away only with *Publish translations right away*). The **History** tab lists the expert reviews with their items, language, service, price and status (*With the linguist*, *Written*, *Failed* with the reason); **Update status** asks Supertext about the open ones, in case a delivery didn't reach the app.
 
 ## Export for translation and import a translated file
 
-Instead of letting Supertext translate right away, you can download an item's texts as a file, have it translated elsewhere (by a translator, in a translation tool such as Trados, memoQ or Phrase, or in Supertext's web app) and import the translated file again. The versions are made exactly as with a Supertext translation. This doesn't use Supertext's API, so it works without an API key.
+Instead of letting Supertext translate right away, you can download an item's texts as a file, have it translated elsewhere (by a translator, in a translation tool such as Trados, memoQ or Phrase, or in Supertext's web app) and import the translated file again. The versions are made exactly as with a Supertext translation. This doesn't use Supertext's API: it is offered while no Supertext API key is configured (neither yours nor one on the server, for either API). With a key, Supertext translates, and *Export for translation* and *Import translation* are hidden.
 
 ### Export
 

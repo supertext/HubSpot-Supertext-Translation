@@ -70,8 +70,8 @@ await kit.say('Keep German ticked, and untick French (Switzerland) for now.', {
 
 // 3. Translate.
 const button = page.locator('#translate-button');
-await kit.say('Then click Translate with Supertext.', {
-  caption: 'Click <b>Translate into 1 language with Supertext</b>',
+await kit.say('Then click Translate with Supertext AI.', {
+  caption: 'Click <b>Translate into 1 language with Supertext AI</b>',
   during: () => kit.click(button),
 });
 

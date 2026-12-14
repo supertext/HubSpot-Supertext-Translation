@@ -20,6 +20,7 @@ import { LIVE_BASE_URL } from 'supertext-sdk/v1';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { MemoryStore } from '../../src/store/store.js';
+import { PORTAL_ID } from '../standin/seed.js';
 import { createHubSpotStandin } from '../standin/hubspot.js';
 import { createSupertextStandin } from '../standin/supertext.js';
 
@@ -46,6 +47,7 @@ async function main() {
   const liveKey = process.env.SUPERTEXT_API_KEY?.trim() ?? '';
   const port = 8790;
   const appUrl = `http://127.0.0.1:${port}`;
+  const store = new MemoryStore();
   const app = createApp({
     config: loadConfig({
       APP_URL: appUrl,
@@ -57,7 +59,7 @@ async function main() {
       // Version reports go to the stand-in, never to the live Commando Center.
       SUPERTEXT_REPORT_URL: `${supertextUrl}/report`,
     }),
-    store: new MemoryStore(),
+    store,
   });
   app.use('/static/*', serveStatic({ root: new URL('../../public/', import.meta.url).pathname, rewriteRequestPath: (path) => path.replace(/^\/static/, '') }));
   await listen(app.fetch, port);
@@ -143,7 +145,10 @@ async function main() {
   await shot('translate-page-de', page.locator('#translate-form'));
 
   // Translation files: export the landing page as HTML for German (Switzerland), "translate" it with the
-  // sample translations (as a translator would), import it.
+  // sample translations (as a translator would), import it. The file route is for accounts without an
+  // API key (with one, Supertext translates and the app hides it), so the key is set aside meanwhile.
+  const keyed = (await store.getAccount(PORTAL_ID))!;
+  await store.saveAccount({ ...keyed, apiKey: '' });
   await page.goto(`${appUrl}/?kind=landing-page&lang=en`);
   await page.check('input[name="item"][value="201"]');
   for (const code of ['fr-ch', 'it-ch', 'de']) await page.uncheck(`input[name="language"][value="${code}"]`);
@@ -163,6 +168,7 @@ async function main() {
   await page.click('#import-form button.primary');
   await page.waitForSelector('.job');
   await shot('import-results', page.locator('.job'));
+  await store.saveAccount({ ...(await store.getAccount(PORTAL_ID))!, apiKey: keyed.apiKey });
 
   // A knowledge base article that links to items not translated yet: its links wait (Settings → Links between translations).
   await page.goto(`${appUrl}/?kind=kb-article&lang=en`);

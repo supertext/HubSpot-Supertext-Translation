@@ -145,7 +145,7 @@ Everyone who has connected the HubSpot account in the app. The app acts with the
 
 ## Translation files (export and import)
 
-Editors can download an item's texts as an XLIFF 1.2 or HTML file (*Translate → Export for translation*), have it translated anywhere, and import the translated file (*Import translation* in the top bar); see the [user guide](USER_GUIDE.md#export-for-translation-and-import-a-translated-file). There is nothing to configure, and it works without a Supertext API key:
+Editors can download an item's texts as an XLIFF 1.2 or HTML file (*Translate → Export for translation*), have it translated anywhere, and import the translated file (*Import translation* in the top bar); see the [user guide](USER_GUIDE.md#export-for-translation-and-import-a-translated-file). There is nothing to configure. It is offered only while no Supertext API key is configured for the account (its own or the server's, for either API): with a key, Supertext translates and both are hidden.
 
 - **Who:** everyone who can translate in the app (see *Who can translate*). Files can only be imported into the HubSpot account they were exported from, and only for the languages chosen under Settings.
 - **Uploads:** at most 10 MB, refused before they are read; read in memory and never stored. Only files exported by this app are accepted, and translations may only use the formatting and the personalization tokens of the current original.
