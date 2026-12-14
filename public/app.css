@@ -276,9 +276,11 @@ table.images td .sub { display: block; font-size: 12px; color: var(--muted); mar
 .badge.image-check { background: #fff1e6; color: #9a4a00; }
 a.images-to-check { color: #9a4a00; font-size: 13px; }
 
-/* Settings for the Classic API only (hidden while it is unchecked) or the platform API only (hidden while it is checked). */
+/* Settings for the Classic API only (hidden while it is unchecked) or the platform API only (hidden while it is checked);
+   and hidden buttons (Expert review's Order button before a price), which button's display would show otherwise. */
 [data-classic-only][hidden],
-[data-platform-only][hidden] {
+[data-platform-only][hidden],
+button[hidden] {
   display: none !important;
 }
 
