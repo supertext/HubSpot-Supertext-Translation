@@ -79,7 +79,7 @@ export interface ReviewQuote {
   orders: number;
   /** Items left out, with why. */
   /** `language`: `name` is a HubSpot language code (the whole language was left out). */
-  skipped: { name: string; reason: string; language?: boolean }[];
+  skipped: { name: string; reason: string; language?: boolean; target?: string }[];
 }
 
 /** How long a language pair's expert review availability (`GET /features`, or a refusal) is remembered. */
@@ -234,11 +234,11 @@ export async function quoteReview(deps: ReviewDeps, account: Account, request: Q
     for (const [source, entries] of groups) {
       const items = entries.filter(({ item }) => {
         if (sameLanguage(language, item.itemLanguage)) {
-          skipped.push({ name: item.info.name, reason: 'sameLanguage' });
+          skipped.push({ name: item.info.name, reason: 'sameLanguage', target: language });
           return false;
         }
         if (open.has(`${request.kind}|${item.info.id}|${language}`)) {
-          skipped.push({ name: item.info.name, reason: 'reviewOpen' });
+          skipped.push({ name: item.info.name, reason: 'reviewOpen', target: language });
           return false;
         }
         return true;

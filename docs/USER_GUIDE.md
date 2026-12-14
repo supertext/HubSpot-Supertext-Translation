@@ -67,7 +67,7 @@ With the **platform API** (*Classic API* unticked under Settings), the Translate
 
 When the expert is done, the versions are written into HubSpot like any translation (made if missing, overwriting existing drafts; published right away only with *Publish translations right away*). The **History** tab lists the expert reviews with their items, language, service, price and status (*With the linguist*, *Written*, *Failed* with the reason); **Update status** asks Supertext about the open ones, in case a delivery didn't reach the app. The latest ones also appear under *Recent translations* on the Translate page.
 
-Expert review isn't offered for every language combination yet. As soon as you tick languages, the section names those without it (*Expert review is not available yet for: Dutch.*) and leaves them out of the price; if none of the chosen languages has it, the section says *Expert review is not available yet for this language combination.* and hides *Optimise your review* and the briefing.
+Expert review isn't offered for every language combination yet. Items left out of the price are listed below it with the language they were left out for, for example when an expert review of that item into that language is already on its way. As soon as you tick languages, the section names those without it (*Expert review is not available yet for: Dutch.*) and leaves them out of the price; if none of the chosen languages has it, the section says *Expert review is not available yet for this language combination.* and hides *Optimise your review* and the briefing.
 
 ## Export for translation and import a translated file
 

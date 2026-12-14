@@ -531,7 +531,11 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
         summary: t.t('review.price', { price, words: String(quote.words), service: t.t(optimise ? 'review.serviceOptimised' : 'review.serviceExpert'), due }),
         orderLabel: t.t('review.order', { price }),
         skipped: quote.skipped.map((s) =>
-          t.t('review.skipped', { name: s.language ? languageName(s.name, t.locale) : s.name, reason: t.error({ code: s.reason, message: s.reason }) }),
+          t.t('review.skipped', {
+            // The item and the language it was left out for ("About us → German (Switzerland)"), or the whole language.
+            name: s.language ? languageName(s.name, t.locale) : s.target ? `${s.name} → ${languageName(s.target, t.locale)}` : s.name,
+            reason: t.error({ code: s.reason, message: s.reason }),
+          }),
         ),
       });
     } catch (error) {

@@ -109,6 +109,15 @@ describe('expert review', () => {
     expect(String(mixed.json.skipped)).toContain('Swedish: Expert review is not available yet');
   });
 
+  it('names the language an item was left out for', async () => {
+    const env = await platform();
+    const priced = await quote(env, { languages: ['de-ch'] });
+    expect(await (await env.api('POST', '/api/reviews', { token: priced.json.token })).json()).toMatchObject({ ordered: 1 });
+    const again = await quote(env, { languages: ['de-ch', 'fr-ch'] });
+    expect(again.status).toBe(200);
+    expect(again.json.skipped).toEqual([expect.stringMatching(/ → German \(Switzerland\): An expert review into this language is already on its way\.$/)]);
+  });
+
   it('quotes, orders once, and writes the delivered review through the signed webhook', async () => {
     const env = await platform();
     const priced = await quote(env, { briefing: 'Keep "Bean-to-Bar" in English.' });
