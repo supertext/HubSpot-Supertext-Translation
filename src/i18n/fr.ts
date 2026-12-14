@@ -149,6 +149,8 @@ export const fr: Messages = {
   'settings.apiKey.placeholderSaved': 'Une clé est enregistrée (chiffrée). Saisissez-en une nouvelle pour la remplacer.',
   'settings.apiKey.server': 'Pas encore de clé propre : l’app utilise la clé définie sur le serveur.',
   'settings.apiKey.remove': 'Supprimer la clé enregistrée',
+  'settings.apiKey.removeHint': 'Supprime la clé d’API Supertext enregistrée pour ce compte HubSpot, par exemple lorsqu’elle a été révoquée ou a pu être divulguée, ou avant qu’une autre personne reprenne le compte. Tant que vous n’avez pas saisi de nouvelle clé, rien ne peut être traduit. Vos réglages et vos traductions sont conservés.',
+  'settings.apiKey.removeConfirm': 'Supprimer la clé d’API Supertext enregistrée ? Tant que vous n’en saisissez pas une nouvelle, rien ne peut être traduit.',
   'settings.test': 'Tester la connexion',
   'settings.testing': 'Test en cours…',
   'settings.languages.heading': 'Langues',

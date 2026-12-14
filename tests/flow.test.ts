@@ -1207,6 +1207,18 @@ describe('Classic API and the platform API', () => {
     expect(job.items[0]).toMatchObject({ state: 'failed', error: { code: 'insufficientCredit' } });
   });
 
+  it('offers Remove the saved key as a link next to the key, with a tooltip, and removes it', async () => {
+    const env = setup();
+    await env.connect();
+    expect(await (await env.request('/settings')).text()).not.toContain('id="remove-key"');
+    await env.saveSettings([...STANDARD_SETTINGS, ['apiKey', 'my-key']]);
+    const html = await (await env.request('/settings')).text();
+    expect(html).toMatch(/<div class="key-row"><input type="password" id="api-key" name="apiKey"[^>]*\/><input type="hidden" name="removeKey" value=""\/><button type="button" id="remove-key" class="link-button" title="Deletes the Supertext API key saved for this HubSpot account/);
+    expect((await env.store.getAccount(PORTAL_ID))!.apiKey).toBe('my-key');
+    await env.saveSettings([...STANDARD_SETTINGS, ['removeKey', '1']]);
+    expect((await env.store.getAccount(PORTAL_ID))!.apiKey).toBe('');
+  });
+
   it('talks to the environment chosen under Settings, for both APIs, and shows its address', async () => {
     const env = setup({ SUPERTEXT_REVIEW_URL: 'https://review.test/v1/' });
     await env.connect();

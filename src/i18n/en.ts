@@ -157,6 +157,8 @@ export const en = {
   'settings.apiKey.placeholderSaved': 'A key is saved (stored encrypted). Enter a new one to replace it.',
   'settings.apiKey.server': 'No key of your own yet: the app uses the key set on the server.',
   'settings.apiKey.remove': 'Remove the saved key',
+  'settings.apiKey.removeHint': 'Deletes the Supertext API key saved for this HubSpot account, for example when it was revoked or may have leaked, or before someone else takes over the account. Until a new key is entered, nothing can be translated. Your settings and translations stay.',
+  'settings.apiKey.removeConfirm': 'Remove the saved Supertext API key? Until you enter a new one, nothing can be translated.',
   'settings.test': 'Test connection',
   'settings.testing': 'Testing…',
   'settings.languages.heading': 'Languages',

@@ -152,6 +152,8 @@ export const de: Messages = {
     'Ein Schlüssel ist gespeichert (verschlüsselt). Geben Sie einen neuen ein, um ihn zu ersetzen.',
   'settings.apiKey.server': 'Noch kein eigener Schlüssel: Die App verwendet den auf dem Server hinterlegten Schlüssel.',
   'settings.apiKey.remove': 'Gespeicherten Schlüssel entfernen',
+  'settings.apiKey.removeHint': 'Löscht den für dieses HubSpot-Konto gespeicherten Supertext-API-Schlüssel, zum Beispiel wenn er widerrufen wurde oder in falsche Hände geraten sein könnte, oder bevor jemand anderes das Konto übernimmt. Bis Sie einen neuen Schlüssel eingeben, kann nichts übersetzt werden. Ihre Einstellungen und Übersetzungen bleiben erhalten.',
+  'settings.apiKey.removeConfirm': 'Den gespeicherten Supertext-API-Schlüssel entfernen? Bis Sie einen neuen eingeben, kann nichts übersetzt werden.',
   'settings.test': 'Verbindung testen',
   'settings.testing': 'Wird getestet…',
   'settings.languages.heading': 'Sprachen',

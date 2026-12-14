@@ -149,6 +149,8 @@ export const it: Messages = {
   'settings.apiKey.placeholderSaved': 'È salvata una chiave (cifrata). Ne inserisca una nuova per sostituirla.',
   'settings.apiKey.server': 'Ancora nessuna chiave propria: l’app usa la chiave impostata sul server.',
   'settings.apiKey.remove': 'Rimuovi la chiave salvata',
+  'settings.apiKey.removeHint': 'Elimina la chiave API Supertext salvata per questo account HubSpot, ad esempio se è stata revocata o potrebbe essere stata divulgata, oppure prima che un’altra persona prenda in carico l’account. Finché non inserisce una nuova chiave, non è possibile tradurre nulla. Le Sue impostazioni e traduzioni restano.',
+  'settings.apiKey.removeConfirm': 'Rimuovere la chiave API Supertext salvata? Finché non ne inserisce una nuova, non è possibile tradurre nulla.',
   'settings.test': 'Verifica connessione',
   'settings.testing': 'Verifica in corso…',
   'settings.languages.heading': 'Lingue',

@@ -137,15 +137,37 @@ export function SettingsPage(props: SettingsPageProps) {
 
         <section class="card">
           <h2>{t.t('settings.apiKey.heading')}</h2>
-          <label class="field">
-            <span>{t.t('settings.apiKey.label')}</span>
-            <input
-              type="password"
-              name="apiKey"
-              autocomplete="off"
-              placeholder={account.apiKey ? t.t('settings.apiKey.placeholderSaved') : t.t('settings.apiKey.placeholder')}
-            />
-          </label>
+          <div class="field api-key">
+            <label for="api-key">{t.t('settings.apiKey.label')}</label>
+            <div class="key-row">
+              <input
+                type="password"
+                id="api-key"
+                name="apiKey"
+                autocomplete="off"
+                placeholder={account.apiKey ? t.t('settings.apiKey.placeholderSaved') : t.t('settings.apiKey.placeholder')}
+              />
+              {account.apiKey && (
+                <>
+                  {/* Set by the link (public/app.js) after asking; a button of type submit here would answer Enter in the key field. */}
+                  <input type="hidden" name="removeKey" value="" />
+                  <button
+                    type="button"
+                    id="remove-key"
+                    class="link-button"
+                    title={t.t('settings.apiKey.removeHint')}
+                    aria-describedby="remove-key-hint"
+                    data-confirm={t.t('settings.apiKey.removeConfirm')}
+                  >
+                    {t.t('settings.apiKey.remove')}
+                  </button>
+                  <span id="remove-key-hint" hidden>
+                    {t.t('settings.apiKey.removeHint')}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
           <label class="inline">
             <input type="checkbox" name="classicApi" value="1" checked={props.classicApi} />
             {t.t('settings.apiKey.classic')}
@@ -176,12 +198,6 @@ export function SettingsPage(props: SettingsPageProps) {
             <ApiKeyHelp t={t} classic={false} />
           </div>
           {!account.apiKey && props.serverKey && <p class="muted">{t.t('settings.apiKey.server')}</p>}
-          {account.apiKey && (
-            <label class="inline">
-              <input type="checkbox" name="removeKey" value="1" />
-              {t.t('settings.apiKey.remove')}
-            </label>
-          )}
           {check && (
             <p class="key-check-line" id="key-check">
               <strong>{t.t('settings.keyCheck.label')}</strong>{' '}

@@ -533,6 +533,17 @@
     if (classicApi) classicApi.addEventListener('change', showUrl);
   }
 
+  // Settings → Remove the saved key: asks first, then saves the form with removeKey=1.
+  var removeKey = document.getElementById('remove-key');
+  if (removeKey) {
+    removeKey.addEventListener('click', function () {
+      if (!window.confirm(removeKey.getAttribute('data-confirm'))) return;
+      var form = removeKey.form;
+      form.querySelector('input[name="removeKey"]').value = '1';
+      form.submit();
+    });
+  }
+
   var disconnect = document.getElementById('disconnect-form');
   if (disconnect) {
     disconnect.addEventListener('submit', function (event) {

@@ -63,7 +63,12 @@ code { font: 12px/1 ui-monospace, Menlo, monospace; background: var(--bg); paddi
 .connect .points li { margin: 6px 0; }
 
 .field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; max-width: 460px; }
-.field > span { font-weight: 600; font-size: 13px; }
+.field > span, .field > label { font-weight: 600; font-size: 13px; }
+.field.api-key { max-width: 680px; }
+.key-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.key-row input[type="password"] { flex: 1 1 300px; max-width: 460px; }
+.link-button { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--teal); font-size: 14px; font-weight: 400; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; cursor: pointer; }
+.link-button:hover { background: none; text-decoration-color: currentColor; }
 .field > .environment-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: normal; }
 .environment-row select { flex: 0 0 auto; width: auto; }
 .environment-row code { font-size: 13px; word-break: break-all; }
