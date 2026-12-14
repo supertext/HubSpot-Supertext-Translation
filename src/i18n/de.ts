@@ -401,8 +401,8 @@ export const de: Messages = {
   'links.kind.email': "Marketing-E-Mail",
   'links.kind.kb-article': "Wissensdatenbank-Artikel",
   // Expert review (a Supertext expert checks and corrects the AI translation, platform API)
-  "review.heading": "3. Oder: Expertenprüfung",
-  "review.intro": "Eine Fachperson von Supertext prüft und korrigiert Ihre Übersetzung, bevor sie zurückkommt. Sie sehen zuerst den Preis; die ausgewählten Elemente gehen in eine Bestellung pro Sprache. Sobald die Fachperson fertig ist, werden die Versionen wie jede Übersetzung geschrieben (bestehende werden überschrieben).",
+  "review.heading": "3. Expertenprüfung",
+  "review.intro": "Eine Fachperson von Supertext prüft und korrigiert Ihre Übersetzung.",
   "review.briefing": "Briefing",
   "review.briefingPlaceholder": "Informieren Sie die prüfende Person über Tonalität, Zielgruppe oder Markensprache",
   "review.needsBriefing": "Eine optimierte Prüfung braucht ein Briefing für die prüfende Person.",

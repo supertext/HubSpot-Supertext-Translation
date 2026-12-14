@@ -4,6 +4,7 @@ All notable changes to Supertext Translation for HubSpot.
 
 ## Unreleased
 
+- Changed: the Expert review section is set off from the translate button like the other sections, titled *3. Expert review*, with a one-line introduction.
 - Changed: *Export for translation* and *Import translation* are shown only while no Supertext API key is configured (the account's own or the server's, for either API); with a key, Supertext translates.
 - Changed: the top bar shows the HubSpot user without the account's domain (it is in the tooltip).
 - Changed: the translate button reads *Translate … with Supertext AI*.

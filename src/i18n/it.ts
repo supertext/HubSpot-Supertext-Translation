@@ -398,8 +398,8 @@ export const it: Messages = {
   'links.kind.email': "E-mail di marketing",
   'links.kind.kb-article': "Articolo della knowledge base",
   // Expert review (a Supertext expert checks and corrects the AI translation, platform API)
-  "review.heading": "3. Oppure: Revisione esperta",
-  "review.intro": "Un linguista di Supertext controlla e corregge la Sua traduzione prima che torni. Vede prima il prezzo; gli elementi selezionati formano un ordine per lingua. Quando il linguista ha finito, le versioni vengono scritte come ogni traduzione (quelle esistenti vengono sovrascritte).",
+  "review.heading": "3. Revisione esperta",
+  "review.intro": "Un linguista di Supertext controlla e corregge la Sua traduzione.",
   "review.briefing": "Briefing",
   "review.briefingPlaceholder": "Indichi al revisore il tono, il pubblico o la voce del Suo marchio",
   "review.needsBriefing": "Una revisione ottimizzata richiede un briefing per il revisore.",

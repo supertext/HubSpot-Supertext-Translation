@@ -406,8 +406,8 @@ export const en = {
   'links.kind.email': "Marketing email",
   'links.kind.kb-article': "Knowledge base article",
   // Expert review (a Supertext expert checks and corrects the AI translation, platform API)
-  "review.heading": "3. Or: Expert review",
-  "review.intro": "A Supertext expert checks and corrects your translation before it comes back. You see the price first; the selected items go into one order per language. When the expert is done, the versions are written like any translation (existing ones are overwritten).",
+  "review.heading": "3. Expert review",
+  "review.intro": "A Supertext expert checks and corrects your translation.",
   "review.briefing": "Briefing",
   "review.briefingPlaceholder": "Brief your reviewer on your tone, audience or brand voice",
   "review.needsBriefing": "An optimised review needs a briefing for your reviewer.",
