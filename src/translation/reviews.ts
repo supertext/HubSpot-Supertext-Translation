@@ -37,7 +37,7 @@ export const MAX_BRIEFING = 2000;
 export type ReviewDeps = Pick<JobDeps, 'store' | 'hubspot'> & {
   supertext: (account: Account) => Pick<
     SupertextClient,
-    'quoteReview' | 'orderReview' | 'reviewStatus' | 'downloadReview' | 'createReviewWebhook' | 'deleteWebhook' | 'classic'
+    'reviewAvailable' | 'quoteReview' | 'orderReview' | 'reviewStatus' | 'downloadReview' | 'createReviewWebhook' | 'deleteWebhook' | 'classic'
   >;
   /** The app's public address (APP_URL): the webhook's base. */
   appUrl: string;
@@ -154,6 +154,7 @@ export async function quoteReview(deps: ReviewDeps, account: Account, request: Q
   }
 
   const supertextFiles: QuotedFile[] = [];
+  const available = new Map<string, boolean>();
   for (const language of languages) {
     let target: string;
     try {
@@ -175,6 +176,13 @@ export async function quoteReview(deps: ReviewDeps, account: Account, request: Q
         return true;
       });
       if (items.length === 0) continue;
+      // Not every language pair has expert review yet: those items are left out and named.
+      const pair = `${source}>${target}`;
+      if (!available.has(pair)) available.set(pair, await supertext.reviewAvailable(source, target));
+      if (!available.get(pair)) {
+        for (const { item } of items) skipped.push({ name: item.info.name, reason: 'reviewUnavailable' });
+        continue;
+      }
       const html = TranslationFiles.exportHtml({
         plugin: PLUGIN_NAME,
         reference: reference(account.accountId, request.kind, language),
@@ -203,6 +211,9 @@ export async function quoteReview(deps: ReviewDeps, account: Account, request: Q
         service: quote.serviceLabel,
       });
     }
+  }
+  if (supertextFiles.length === 0 && skipped.some((s) => s.reason === 'reviewUnavailable')) {
+    throw new LocalizedError('Expert review is not available yet for this language combination.', 'reviewUnavailable');
   }
   if (supertextFiles.length === 0) throw new LocalizedError('Nothing to translate.', 'fileNothing');
   const currencies = new Set(supertextFiles.map((f) => f.currency));

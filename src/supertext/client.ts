@@ -159,6 +159,24 @@ export class SupertextClient {
     return this.client as SdkClientV2;
   }
 
+  /**
+   * Whether Supertext offers expert review (fused translation) for a language pair: `GET features`
+   * (cost-free) lists it with `supports_fused_translation`. An empty source matches any source.
+   * When features can't be read, true: the quote then says what is wrong.
+   */
+  async reviewAvailable(source: string, target: string): Promise<boolean> {
+    let pairs;
+    try {
+      pairs = await this.platform().getFeatures({ ...(source ? { sourceLang: source } : {}), targetLang: target });
+    } catch {
+      return true;
+    }
+    const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+    return pairs.some(
+      (pair) => same(pair.targetLang, target) && (!source || same(pair.sourceLang, source)) && pair.features.includes('supports_fused_translation'),
+    );
+  }
+
   /** Reviewed translation (AI + linguist): the price of one file. A briefing orders Optimisation, none Verification. */
   async quoteReview(file: ReviewFile): Promise<FusedQuote> {
     try {

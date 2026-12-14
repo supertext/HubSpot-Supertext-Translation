@@ -343,6 +343,7 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
           selected,
           job: latest,
           history: history.filter((job) => job.id !== latest?.id).slice(0, 5),
+          recentReviews: await store.reviews(account.accountId, 5),
           error,
           kbMissing,
           appBase: editorBase,

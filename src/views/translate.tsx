@@ -1,7 +1,7 @@
 import { editorUrl, type Kind } from '../hubspot/content.js';
 import type { ErrorInfo } from '../i18n/error.js';
 import type { MessageKey } from '../i18n/index.js';
-import type { Account, Job } from '../store/store.js';
+import type { Account, Job, Review } from '../store/store.js';
 import { ITEM_FILTERS, type CatalogRow, type ItemFilter } from '../translation/catalog.js';
 import { languageName, resolvedTarget } from '../translation/languages.js';
 import { History, JobPanel } from './job.js';
@@ -47,6 +47,8 @@ export interface TranslatePageProps {
   selected: string[];
   job?: Job;
   history: Job[];
+  /** The latest expert reviews, mixed into Recent translations by date. */
+  recentReviews?: Review[];
   error?: ErrorInfo;
   /** The knowledge base tab is open but the account didn't grant its scopes. */
   kbMissing?: boolean;
@@ -311,14 +313,17 @@ export function TranslatePage(props: TranslatePageProps) {
                 >
                   <h2>{t.t('review.heading')}</h2>
                   <p class="muted">{t.t('review.intro')}</p>
-                  <label class="inline">
-                    <input type="checkbox" id="review-optimise" />
-                    {t.t('review.optimise')}
-                  </label>
-                  <p class="help">{t.t('review.optimiseHelp')}</p>
-                  <div id="review-briefing-field" hidden>
-                    <label for="review-briefing" class="visually-hidden">{t.t('review.briefing')}</label>
-                    <textarea id="review-briefing" rows={3} maxlength={2000} placeholder={t.t('review.briefingPlaceholder')}></textarea>
+                  {/* Hidden while the chosen languages have no expert review (the price answer says so). */}
+                  <div id="review-options">
+                    <label class="inline">
+                      <input type="checkbox" id="review-optimise" />
+                      {t.t('review.optimise')}
+                    </label>
+                    <p class="help">{t.t('review.optimiseHelp')}</p>
+                    <div id="review-briefing-field" hidden>
+                      <label for="review-briefing" class="visually-hidden">{t.t('review.briefing')}</label>
+                      <textarea id="review-briefing" rows={3} maxlength={2000} placeholder={t.t('review.briefingPlaceholder')}></textarea>
+                    </div>
                   </div>
                   <div class="actions">
                     <button type="button" id="review-order" class="primary" hidden data-ordering={t.t('review.ordering')}></button>
@@ -338,7 +343,7 @@ export function TranslatePage(props: TranslatePageProps) {
       <section id="job-panel" data-job={props.job?.status === 'running' ? props.job.id : undefined}>
         {props.job && <JobPanel t={t} job={props.job} portalId={account.accountId} appBase={props.appBase} />}
       </section>
-      {(props.history.length > 0 || !props.job) && <History t={t} jobs={props.history} />}
+      {(props.history.length > 0 || (props.recentReviews?.length ?? 0) > 0 || !props.job) && <History t={t} jobs={props.history} reviews={props.recentReviews} />}
     </Layout>
   );
 }

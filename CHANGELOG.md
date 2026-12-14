@@ -4,6 +4,8 @@ All notable changes to Supertext Translation for HubSpot.
 
 ## Unreleased
 
+- New: open expert reviews and the ones written into HubSpot appear under *Recent translations* on the Translate page, next to the AI translations, with their status and expected delivery.
+- New: Expert review checks per language pair whether Supertext offers it yet (`GET /features`). Languages without it are left out of the price and named; when none of the chosen languages has it, the section says "Expert review is not available yet for this language combination." and hides *Optimise your review* and the briefing (it used to show Supertext's refusal of the Optimisation order).
 - Fixed: Expert review showed an empty green button while no price was there yet.
 - Changed: the Expert review section is set off from the translate button like the other sections, titled *3. Expert review*, with a one-line introduction.
 - Changed: *Export for translation* and *Import translation* are shown only while no Supertext API key is configured (the account's own or the server's, for either API); with a key, Supertext translates.

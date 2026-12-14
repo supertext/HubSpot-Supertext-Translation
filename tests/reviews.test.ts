@@ -57,9 +57,29 @@ describe('expert review', () => {
     const [[, order]] = [...env.supertext.fused.orders];
     expect(order.briefing).toBe('Friendly, for chocolate lovers.');
 
+    // Recent translations lists it among the translations, marked and with its status.
+    const recent = await (await env.request('/?kind=site-page')).text();
+    expect(recent).toMatch(/<tr class="review-row">[^]*?<a href="\/history#reviews">About us<\/a>[^]*?Expert review, optimised[^]*?DE-CH[^]*?With the expert · expected /);
+
     // Unticked: Verification, without a briefing.
     const plain = await quote(env, { itemIds: ['102'] });
     expect(plain.json.summary).toMatch(/\(Expert review\)/);
+  });
+
+  it('says when a language has no expert review yet, and leaves such languages out of a quote', async () => {
+    const env = setup({ APP_URL });
+    await env.connect();
+    await env.saveSettings([...V2_SETTINGS, ['target', 'nl']]);
+    const none = await quote(env, { languages: ['nl'], optimise: true });
+    expect(none.status).toBe(400);
+    expect(none.json.error).toMatchObject({ code: 'reviewUnavailable', message: 'Expert review is not available yet for this language combination.' });
+    expect(env.supertext.fused.quotes).toBe(0);
+    // With a language that has it: quoted, the other one named as left out.
+    const some = await quote(env, { languages: ['nl', 'de-ch'] });
+    expect(some.status).toBe(200);
+    expect(String(some.json.skipped)).toContain('not available yet');
+    // The page can hide Optimise your review and the briefing for it.
+    expect(await (await env.request('/?kind=site-page')).text()).toContain('<div id="review-options">');
   });
 
   it('quotes, orders once, and writes the delivered review through the signed webhook', async () => {

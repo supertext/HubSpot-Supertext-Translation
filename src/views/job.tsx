@@ -1,6 +1,6 @@
 import { editorUrl } from '../hubspot/content.js';
 import type { MessageKey, Translator } from '../i18n/index.js';
-import type { Job, JobItem } from '../store/store.js';
+import type { Job, JobItem, Review } from '../store/store.js';
 import { jobItemIds, jobSize, jobTitle, jobTotals } from '../translation/jobs.js';
 import { languageName } from '../translation/languages.js';
 
@@ -151,13 +151,10 @@ export function ReviewHint(props: { t: Translator; items: Pick<JobItem, 'state' 
 }
 
 /** Jobs as table rows: when, what (a link to the job), kind, languages, outcome. Shared by the Translate and History pages. */
-export function JobRows(props: { t: Translator; jobs: Job[] }) {
+export function JobRows(props: { t: Translator; jobs: Job[]; rowsOnly?: boolean }) {
   const { t } = props;
   const date = new Intl.DateTimeFormat(t.locale, { dateStyle: 'medium', timeStyle: 'short' });
-  return (
-    <table class="results history-table">
-      <tbody>
-        {props.jobs.map((job) => {
+  const rows = props.jobs.map((job) => {
           const totals = jobTotals(job);
           return (
             <tr>
@@ -186,19 +183,75 @@ export function JobRows(props: { t: Translator; jobs: Job[] }) {
               </td>
             </tr>
           );
-        })}
-      </tbody>
+        });
+  // rowsOnly: the rows alone, for a table that mixes in other rows (History: expert reviews).
+  if (props.rowsOnly) return <>{rows}</>;
+  return (
+    <table class="results history-table">
+      <tbody>{rows}</tbody>
     </table>
   );
 }
 
-/** The last translations, newest first, and the way to all of them. */
-export function History(props: { t: Translator; jobs: Job[] }) {
+/** An expert review as a row of Recent translations: marked as such, its status, linking to History → Expert reviews. */
+function ReviewRow(props: { t: Translator; review: Review; date: Intl.DateTimeFormat }) {
+  const { t, review, date } = props;
+  const first = review.items[0]?.name || review.items[0]?.itemId || '';
+  const name = review.items.length > 1 ? t.tn('job.batchName', review.items.length - 1, { first }) : first;
+  const failed = review.status === 'failed' || review.items.some((item) => item.error);
+  return (
+    <tr class="review-row">
+      <td class="when">{date.format(new Date(review.createdAt))}</td>
+      <td class="title">
+        <a href="/history#reviews">{name}</a>
+        <div class="by">
+          <span class="badge review">{t.t(/optim/i.test(review.service) ? 'review.serviceOptimised' : 'review.serviceExpert')}</span>
+          {review.startedBy && <> {t.t('history.startedBy', { name: review.startedBy })}</>}
+        </div>
+      </td>
+      <td class="muted">{t.t(`kind.${review.kind}` as MessageKey)}</td>
+      <td class="codes">
+        <span>{review.language.toUpperCase()}</span>
+      </td>
+      <td>
+        <span class={failed ? 'result failed' : review.status === 'written' ? 'result created' : 'result pending'}>
+          {t.t(`review.state.${review.status}` as MessageKey)}
+          {review.status === 'ordered' && <> · {t.t('review.recentDue', { due: date.format(new Date(review.due)) })}</>}
+        </span>
+        {review.error && <div class="warning-text">{t.error(review.error)}</div>}
+      </td>
+    </tr>
+  );
+}
+
+/** The last translations and expert reviews, newest first, and the way to all of them. */
+export function History(props: { t: Translator; jobs: Job[]; reviews?: Review[]; limit?: number }) {
   const { t, jobs } = props;
+  const date = new Intl.DateTimeFormat(t.locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const entries = [
+    ...jobs.map((job) => ({ at: job.createdAt, job })),
+    ...(props.reviews ?? []).map((review) => ({ at: review.createdAt, review })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, props.limit ?? 5);
   return (
     <section class="card history">
       <h2>{t.t('history.heading')}</h2>
-      {jobs.length === 0 ? <p class="muted">{t.t('history.empty')}</p> : <JobRows t={t} jobs={jobs} />}
+      {entries.length === 0 ? (
+        <p class="muted">{t.t('history.empty')}</p>
+      ) : (
+        <table class="results history-table">
+          <tbody>
+            {entries.map((entry) =>
+              'job' in entry && entry.job ? (
+                <JobRows t={t} jobs={[entry.job]} rowsOnly />
+              ) : (
+                <ReviewRow t={t} review={(entry as { review: Review }).review} date={date} />
+              ),
+            )}
+          </tbody>
+        </table>
+      )}
       <p>
         <a href="/history">{t.t('history.all')}</a>
       </p>

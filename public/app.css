@@ -280,9 +280,14 @@ a.images-to-check { color: #9a4a00; font-size: 13px; }
    and hidden buttons (Expert review's Order button before a price), which button's display would show otherwise. */
 [data-classic-only][hidden],
 [data-platform-only][hidden],
+#review-options[hidden],
 button[hidden] {
   display: none !important;
 }
 
 /* Expert review: the briefing for the reviewer, as wide as the section. */
 #review-briefing { display: block; width: 100%; box-sizing: border-box; min-height: 110px; resize: vertical; line-height: 1.5; margin: 6px 0 14px; }
+
+/* Recent translations: expert reviews among the translations. */
+.badge.review { background: var(--mint); color: var(--text); font-size: 11px; padding: 1px 8px; }
+.result.pending { color: var(--muted); }

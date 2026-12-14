@@ -81,7 +81,13 @@ export function createSupertextStandin(): SupertextStandin {
       if (request.method === 'GET' && path === '/account') {
         return json({ workspace_id: 'ws', workspace_name: 'Stand-in', api_key_name: 'Test', api_key_prefix: key.slice(0, 12), api_key_expires_at: null });
       }
-      if (request.method === 'GET' && path === '/features') return json({ supported_features: [] });
+      if (request.method === 'GET' && path === '/features') {
+        // Expert review (fused translation) for every pair except into Dutch, like the live API in December 2026.
+        const query = new URL(request.url).searchParams;
+        const target = query.get('target_lang') ?? 'de-CH';
+        const features = /^nl/i.test(target) ? ['supports_politeness'] : ['supports_politeness', 'supports_fused_translation'];
+        return json({ supported_features: [{ source_lang: query.get('source_lang') ?? 'en', target_lang: target, features }] });
+      }
       if (key === 'no-credit') return problem(402, 'payment_required', 'Top up.', { reason: 'insufficient_credit' });
       const check = (target: string, politeness: unknown) => {
         if (!Languages.isSupportedTarget(target)) return problem(422, 'validation_error', `body.target_lang: unsupported target language ${target}`);

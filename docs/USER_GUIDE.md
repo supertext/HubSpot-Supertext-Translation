@@ -65,7 +65,9 @@ With the **platform API** (*Classic API* unticked under Settings), the Translate
 3. Optionally tick **Optimise your review** for a more detailed review with stylistic fixes (*Optimisation*, a different price: it is recalculated as soon as you tick the box) and brief your reviewer on your tone, audience or brand voice in the box that appears. The briefing is needed for the order but doesn't change the price. Unticked, the expert **checks and corrects** the AI translation (*Verification*).
 4. Click **Order for CHF 48.00** to order at that price. A price is valid for an hour and orders once; if it has run out, the app gets a new one for you to check.
 
-When the expert is done, the versions are written into HubSpot like any translation (made if missing, overwriting existing drafts; published right away only with *Publish translations right away*). The **History** tab lists the expert reviews with their items, language, service, price and status (*With the linguist*, *Written*, *Failed* with the reason); **Update status** asks Supertext about the open ones, in case a delivery didn't reach the app.
+When the expert is done, the versions are written into HubSpot like any translation (made if missing, overwriting existing drafts; published right away only with *Publish translations right away*). The **History** tab lists the expert reviews with their items, language, service, price and status (*With the linguist*, *Written*, *Failed* with the reason); **Update status** asks Supertext about the open ones, in case a delivery didn't reach the app. The latest ones also appear under *Recent translations* on the Translate page.
+
+Expert review isn't offered for every language combination yet. Languages without it are left out of the price and named below it; if none of the chosen languages has it, the section says *Expert review is not available yet for this language combination.* and hides *Optimise your review* and the briefing.
 
 ## Export for translation and import a translated file
 

@@ -135,6 +135,7 @@
       var briefing = document.getElementById('review-briefing');
       var optimise = document.getElementById('review-optimise');
       var briefingField = document.getElementById('review-briefing-field');
+      var reviewOptions = document.getElementById('review-options');
       var reviewToken = '';
       var quoteTimer = 0;
       var quoteRun = 0;
@@ -162,6 +163,8 @@
           optimise: optimise.checked,
         }).then(function (result) {
           if (run !== quoteRun) return; // a newer selection asked in the meantime
+          // No expert review for these languages yet: say so, without Optimise your review and the briefing.
+          reviewOptions.hidden = !result.ok && !!result.json.error && result.json.error.code === 'reviewUnavailable';
           if (!result.ok) {
             reviewMessage.textContent = (result.json.error && result.json.error.message) || 'Error';
             return;
