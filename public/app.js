@@ -36,6 +36,8 @@
     var selectAll = document.getElementById('select-all');
     var selection = document.getElementById('selection-count');
     var max = Number(form.getAttribute('data-max')) || 50;
+    var noKey = button.disabled; // without an API key the button stays off
+    var starting = false;
     var plural = function (count, one, other) {
       return new Intl.PluralRules(locale).select(count) === 'one' ? one : other;
     };
@@ -48,6 +50,8 @@
         label = button.getAttribute(name).replace('{count}', String(count)).replace('{items}', String(items));
       }
       button.textContent = label;
+      // No language chosen: nothing to translate into.
+      if (!starting) button.disabled = noKey || count === 0;
       if (selection) {
         var tooMany = items > max;
         selection.classList.toggle('too-many', tooMany);
@@ -94,6 +98,7 @@
         return;
       }
       message.textContent = '';
+      starting = true;
       button.disabled = true;
       button.textContent = button.getAttribute('data-starting');
       api('POST', '/api/jobs', {
@@ -103,7 +108,7 @@
         overwrite: Boolean(overwrite && overwrite.checked),
       }).then(function (result) {
         if (!result.ok) {
-          button.disabled = false;
+          starting = false;
           updateButton();
           message.textContent = (result.json.error && result.json.error.message) || 'Error';
           return;
@@ -139,6 +144,22 @@
       var reviewToken = '';
       var quoteTimer = 0;
       var quoteRun = 0;
+      // No expert review for the chosen languages: say so, and offer no Optimise your review or briefing.
+      var showOptions = function (shown) {
+        reviewOptions.hidden = !shown;
+        if (!shown && optimise.checked) {
+          optimise.checked = false;
+          briefingField.hidden = true;
+        }
+      };
+      var itemLanguages = function () {
+        return Array.prototype.slice
+          .call(form.querySelectorAll('input[name="item"]:checked'))
+          .map(function (input) {
+            return input.getAttribute('data-language') || '';
+          })
+          .filter(Boolean);
+      };
       var forgetQuote = function () {
         reviewToken = '';
         reviewOrder.hidden = true;
@@ -150,9 +171,20 @@
         var languages = checked(form, 'language');
         forgetQuote();
         reviewDone.hidden = true;
-        // Nothing chosen yet: no price, and no message either (the page asks for a selection elsewhere).
-        if (items.length === 0 || languages.length === 0) {
+        // No language: no price and no message (the page asks for a selection elsewhere).
+        if (languages.length === 0) {
           reviewMessage.textContent = '';
+          showOptions(true);
+          return;
+        }
+        // Languages but no item yet: only whether these languages have expert review.
+        if (items.length === 0) {
+          reviewMessage.textContent = '';
+          api('POST', '/api/reviews/availability', { languages: languages, sources: itemLanguages() }).then(function (result) {
+            if (run !== quoteRun || !result.ok) return;
+            showOptions(!result.json.all);
+            reviewMessage.textContent = result.json.message || '';
+          });
           return;
         }
         reviewMessage.textContent = reviewSection.getAttribute('data-quoting');
@@ -164,7 +196,7 @@
         }).then(function (result) {
           if (run !== quoteRun) return; // a newer selection asked in the meantime
           // No expert review for these languages yet: say so, without Optimise your review and the briefing.
-          reviewOptions.hidden = !result.ok && !!result.json.error && result.json.error.code === 'reviewUnavailable';
+          showOptions(!(!result.ok && result.json.error && result.json.error.code === 'reviewUnavailable'));
           if (!result.ok) {
             reviewMessage.textContent = (result.json.error && result.json.error.message) || 'Error';
             return;
@@ -195,7 +227,7 @@
         if (target === briefing) return;
         if (target === optimise || target.id === 'select-all' || target.name === 'item' || target.name === 'language') scheduleQuote();
       });
-      if (checked(form, 'item').length > 0 && checked(form, 'language').length > 0) scheduleQuote();
+      if (checked(form, 'language').length > 0) scheduleQuote();
       reviewOrder.addEventListener('click', function () {
         if (!reviewToken) return;
         if (optimise.checked && !briefing.value.trim()) {

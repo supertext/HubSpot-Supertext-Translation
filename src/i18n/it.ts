@@ -409,6 +409,7 @@ export const it: Messages = {
   "review.ordering": "Ordine in corso …",
   "review.price": "{price} per {words} parole ({service}), prevista entro {due}.",
   "review.order": "Ordina per {price}",
+  "review.unavailableFor": "La revisione esperta non è ancora disponibile per: {languages}.",
   "review.skipped": "{name}: {reason}",
   "review.orderedMessage": "Ordinato. Le versioni vengono scritte non appena il linguista ha finito.",
   "review.seeHistory": "Vedere le revisioni esperte nella cronologia",

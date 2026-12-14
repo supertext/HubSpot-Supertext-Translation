@@ -118,6 +118,10 @@ export function createSupertextStandin(): SupertextStandin {
         if (refused) return refused;
         if (!file) return problem(422, 'validation_error', 'file: required');
         const briefing = form.get('briefing')?.toString() || null;
+        // Like the live API (December 2026) for a pair /features doesn't rule out: Optimisation refused into Swedish.
+        if (briefing && /^sv/i.test(target)) {
+          return problem(422, 'invalid_request', `Optimisation is not available for ${form.get('source_lang') ?? 'en'} → ${target}. \`GET /features\` lists the pairs that support \`supports_fused_translation\`.`);
+        }
         const service = briefing ? 'Optimisation' : 'Verification';
         const html = await file.text();
         if (path.endsWith('/quote')) {

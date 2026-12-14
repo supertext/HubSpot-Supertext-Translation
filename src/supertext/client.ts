@@ -164,12 +164,15 @@ export class SupertextClient {
    * (cost-free) lists it with `supports_fused_translation`. An empty source matches any source.
    * When features can't be read, true: the quote then says what is wrong.
    */
-  async reviewAvailable(source: string, target: string): Promise<boolean> {
+  async reviewAvailable(source: string, target: string): Promise<boolean | null> {
     let pairs;
     try {
       pairs = await this.platform().getFeatures({ ...(source ? { sourceLang: source } : {}), targetLang: target });
-    } catch {
-      return true;
+    } catch (error) {
+      // Unknown (null): Supertext decides when the price is asked. Only the code and status, never the key.
+      const info = error instanceof SdkErrorV2 ? `${error.code} ${error.status ?? ''}` : String((error as Error)?.name ?? error);
+      console.warn(`Supertext features check failed for ${source || 'auto'} → ${target}: ${info}`);
+      return null;
     }
     const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
     return pairs.some(

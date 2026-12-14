@@ -412,6 +412,7 @@ export const de: Messages = {
   "review.ordering": "Wird bestellt …",
   "review.price": "{price} für {words} Wörter ({service}), voraussichtlich bis {due}.",
   "review.order": "Für {price} bestellen",
+  "review.unavailableFor": "Die Expertenprüfung ist noch nicht verfügbar für: {languages}.",
   "review.skipped": "{name}: {reason}",
   "review.orderedMessage": "Bestellt. Die Versionen werden geschrieben, sobald die Fachperson fertig ist.",
   "review.seeHistory": "Expertenprüfungen im Verlauf ansehen",

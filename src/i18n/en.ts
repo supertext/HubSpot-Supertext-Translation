@@ -417,6 +417,7 @@ export const en = {
   "review.ordering": "Ordering …",
   "review.price": "{price} for {words} words ({service}), expected by {due}.",
   "review.order": "Order for {price}",
+  "review.unavailableFor": "Expert review is not available yet for: {languages}.",
   "review.skipped": "{name}: {reason}",
   "review.orderedMessage": "Ordered. The versions are written as soon as the expert is done.",
   "review.seeHistory": "See expert reviews in the History",

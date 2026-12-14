@@ -145,7 +145,7 @@ export function TranslatePage(props: TranslatePageProps) {
                   {rows.map(({ item, versions }) => (
                     <tr>
                       <td class="check">
-                        <input type="checkbox" name="item" value={item.id} id={`i-${item.id}`} checked={selected.has(item.id)} />
+                        <input type="checkbox" name="item" value={item.id} id={`i-${item.id}`} data-language={item.language || undefined} checked={selected.has(item.id)} />
                       </td>
                       <td class="title">
                         <label for={`i-${item.id}`}>{item.name}</label>

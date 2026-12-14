@@ -9,7 +9,7 @@ import { fromSdk } from '../supertext/client.js';
 import type { Account, Review, ReviewItem, Store } from '../store/store.js';
 import { fileSegments, writeImported } from './files.js';
 import { prepareItem, MAX_BATCH, type JobDeps, type PreparedItem } from './jobs.js';
-import { sameLanguage, supertextSource, supertextTarget, supportsPoliteness } from './languages.js';
+import { hubspotCode, sameLanguage, supertextSource, supertextTarget, supportsPoliteness } from './languages.js';
 
 /**
  * Reviewed translation: Supertext's AI translation, checked by a linguist (the platform API's
@@ -78,7 +78,75 @@ export interface ReviewQuote {
   items: number;
   orders: number;
   /** Items left out, with why. */
-  skipped: { name: string; reason: string }[];
+  /** `language`: `name` is a HubSpot language code (the whole language was left out). */
+  skipped: { name: string; reason: string; language?: boolean }[];
+}
+
+/** How long a language pair's expert review availability (`GET /features`, or a refusal) is remembered. */
+const AVAILABILITY_TTL_MS = 60 * 60 * 1000;
+const availability = new Map<string, { available: boolean; expires: number }>();
+
+/** Whether a quote refusal says the pair has no expert review ("Optimisation is not available for en → nl …"). */
+function isUnavailableRefusal(error: unknown): boolean {
+  const info = errorInfo(error);
+  const text = `${info.message ?? ''} ${(error as { detail?: unknown })?.detail ?? ''}`;
+  // Live (December 2026): 422 invalid_request; any other refusal (4xx) with the same words counts too.
+  return (info.code === 'invalidRequest' || info.code === 'http') && /\bnot available for\b/i.test(text);
+}
+
+/** Expert review for one pair: false only when Supertext says so; unknown (null) counts as available. */
+async function pairAvailable(supertext: Pick<SupertextClient, 'reviewAvailable'>, accountId: string, source: string, target: string, now: number): Promise<boolean> {
+  const key = `${accountId}|${source}|${target}`;
+  const known = availability.get(key);
+  if (known && known.expires > now) return known.available;
+  const answer = await supertext.reviewAvailable(source, target);
+  if (answer === null) return true;
+  availability.set(key, { available: answer, expires: now + AVAILABILITY_TTL_MS });
+  return answer;
+}
+
+function rememberUnavailable(accountId: string, source: string, target: string, now: number): void {
+  availability.set(`${accountId}|${source}|${target}`, { available: false, expires: now + AVAILABILITY_TTL_MS });
+}
+
+/** Test hook: forget what is known about language pairs. */
+export function forgetAvailability(): void {
+  availability.clear();
+}
+
+/**
+ * The chosen languages (HubSpot codes) that have no expert review yet from any of the sources
+ * (HubSpot codes of the selected items; none selected: the account's source language, else auto).
+ */
+export async function unavailableLanguages(deps: ReviewDeps, account: Account, languages: string[], sources: string[]): Promise<string[]> {
+  const supertext = deps.supertext(account);
+  if (supertext.classic) return [];
+  const now = (deps.now ?? Date.now)();
+  const from = [...new Set((sources.length > 0 ? sources : [hubspotCode(account.sourceLanguage)]).map((s) => {
+    try {
+      return supertextSource(s, account.languageCodes);
+    } catch {
+      return '';
+    }
+  }))];
+  const result: string[] = [];
+  for (const language of [...new Set(languages)]) {
+    let target: string;
+    try {
+      target = supertextTarget(language, account.languageCodes);
+    } catch {
+      continue; // no Supertext code: the price says so
+    }
+    let any = false;
+    for (const source of from) {
+      if (sameLanguage(language, source) || (await pairAvailable(supertext, account.accountId, source, target, now))) {
+        any = true;
+        break;
+      }
+    }
+    if (!any) result.push(language);
+  }
+  return result;
 }
 
 export interface QuoteRequest {
@@ -154,7 +222,7 @@ export async function quoteReview(deps: ReviewDeps, account: Account, request: Q
   }
 
   const supertextFiles: QuotedFile[] = [];
-  const available = new Map<string, boolean>();
+  const now = (deps.now ?? Date.now)();
   for (const language of languages) {
     let target: string;
     try {
@@ -177,10 +245,11 @@ export async function quoteReview(deps: ReviewDeps, account: Account, request: Q
       });
       if (items.length === 0) continue;
       // Not every language pair has expert review yet: those items are left out and named.
-      const pair = `${source}>${target}`;
-      if (!available.has(pair)) available.set(pair, await supertext.reviewAvailable(source, target));
-      if (!available.get(pair)) {
-        for (const { item } of items) skipped.push({ name: item.info.name, reason: 'reviewUnavailable' });
+      const leaveOut = () => {
+        if (!skipped.some((s) => s.language && s.name === language)) skipped.push({ name: language, reason: 'reviewUnavailable', language: true });
+      };
+      if (!(await pairAvailable(supertext, account.accountId, source, target, now))) {
+        leaveOut();
         continue;
       }
       const html = TranslationFiles.exportHtml({
@@ -198,7 +267,16 @@ export async function quoteReview(deps: ReviewDeps, account: Account, request: Q
         politeness,
         briefing,
       };
-      const quote = await supertext.quoteReview(file);
+      let quote;
+      try {
+        quote = await supertext.quoteReview(file);
+      } catch (error) {
+        // Supertext refuses a pair /features didn't rule out: remembered and left out like the others.
+        if (!isUnavailableRefusal(error)) throw error;
+        rememberUnavailable(account.accountId, source, target, now);
+        leaveOut();
+        continue;
+      }
       const [currency = '', price = 0] = Object.entries(quote.prices)[0] ?? [];
       supertextFiles.push({
         ...file,
@@ -219,7 +297,6 @@ export async function quoteReview(deps: ReviewDeps, account: Account, request: Q
   const currencies = new Set(supertextFiles.map((f) => f.currency));
   if (currencies.size > 1) throw new LocalizedError('Supertext quoted different currencies; order the languages separately.', 'reviewCurrencies');
 
-  const now = (deps.now ?? Date.now)();
   for (const [token, stored] of quotes) if (stored.expires < now) quotes.delete(token);
   const token = randomBytes(24).toString('base64url');
   quotes.set(token, { accountId: account.accountId, user: request.user, kind: request.kind, briefing, optimise, files: supertextFiles, expires: now + QUOTE_TTL_MS });

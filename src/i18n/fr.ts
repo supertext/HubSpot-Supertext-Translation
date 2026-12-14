@@ -408,6 +408,7 @@ export const fr: Messages = {
   "review.ordering": "Commande en cours …",
   "review.price": "{price} pour {words} mots ({service}), prévu pour le {due}.",
   "review.order": "Commander pour {price}",
+  "review.unavailableFor": "La relecture experte n’est pas encore disponible pour : {languages}.",
   "review.skipped": "{name} : {reason}",
   "review.orderedMessage": "Commandé. Les versions sont écrites dès que le linguiste a terminé.",
   "review.seeHistory": "Voir les relectures expertes dans l’historique",

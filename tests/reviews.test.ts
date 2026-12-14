@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { isPublicUrl, keyTag } from '../src/translation/reviews.js';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { forgetAvailability, isPublicUrl, keyTag } from '../src/translation/reviews.js';
 import { PORTAL_ID, setup, STANDARD_SETTINGS, V2_SETTINGS } from './helpers.js';
 
 type Env = ReturnType<typeof setup>;
@@ -23,6 +23,8 @@ async function quote(env: Env, body: Record<string, unknown> = {}) {
 }
 
 describe('expert review', () => {
+  beforeEach(() => forgetAvailability());
+
   it('is offered only with the platform API', async () => {
     const env = setup();
     await env.connect();
@@ -77,9 +79,34 @@ describe('expert review', () => {
     // With a language that has it: quoted, the other one named as left out.
     const some = await quote(env, { languages: ['nl', 'de-ch'] });
     expect(some.status).toBe(200);
-    expect(String(some.json.skipped)).toContain('not available yet');
+    expect(String(some.json.skipped)).toContain('Dutch: Expert review is not available yet');
     // The page can hide Optimise your review and the briefing for it.
     expect(await (await env.request('/?kind=site-page')).text()).toContain('<div id="review-options">');
+  });
+
+  it('says which chosen languages have no expert review before any item is chosen', async () => {
+    const env = setup({ APP_URL });
+    await env.connect();
+    await env.saveSettings([...V2_SETTINGS, ['target', 'nl']]);
+    const ask = async (languages: string[]) =>
+      (await (await env.api('POST', '/api/reviews/availability', { languages, sources: ['en'] })).json()) as { unavailable: string[]; all: boolean; message: string };
+    expect(await ask(['nl'])).toEqual({ unavailable: ['nl'], all: true, message: 'Expert review is not available yet for this language combination.' });
+    expect(await ask(['nl', 'de-ch'])).toEqual({ unavailable: ['nl'], all: false, message: 'Expert review is not available yet for: Dutch.' });
+    expect(await ask(['de-ch'])).toEqual({ unavailable: [], all: false, message: '' });
+    expect(env.supertext.fused.quotes).toBe(0);
+  });
+
+  it('treats a refusal from Supertext like a pair without expert review', async () => {
+    const env = setup({ APP_URL });
+    await env.connect();
+    await env.saveSettings([...V2_SETTINGS, ['target', 'sv']]);
+    // The stand-in lists Swedish under /features but refuses its Optimisation, like the live API for some pairs.
+    const refused = await quote(env, { languages: ['sv'], optimise: true });
+    expect(refused.status).toBe(400);
+    expect(refused.json.error?.code).toBe('reviewUnavailable');
+    const mixed = await quote(env, { languages: ['sv', 'de-ch'], optimise: true });
+    expect(mixed.status).toBe(200);
+    expect(String(mixed.json.skipped)).toContain('Swedish: Expert review is not available yet');
   });
 
   it('quotes, orders once, and writes the delivered review through the signed webhook', async () => {

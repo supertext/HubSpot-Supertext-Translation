@@ -175,6 +175,27 @@ await page.screenshot({ path: `${artifacts}settings.png`, fullPage: true });
 await page.goto(`${appUrl}/?kind=site-page&lang=en`);
 check('translate: no Export for translation with an API key', (await page.locator('#export-section').count()) === 0);
 check('translate: no Import translation tab with an API key', (await page.locator('a[href="/import"]').count()) === 0);
+// No language ticked: nothing to translate into, so the button is off.
+{
+  const boxes = await page.locator('input[name="language"]').all();
+  for (const box of boxes) await box.uncheck();
+  check('translate: the button is off without a language', await page.locator('#translate-button').isDisabled());
+  for (const box of boxes) await box.check();
+  check('translate: the button is on with a language', await page.locator('#translate-button').isEnabled());
+}
+if (!classic) {
+  // Expert review: the real GET /features answers for the configured languages (Dutch was refused in December 2026).
+  const answer = await page.evaluate(async () => {
+    const csrf = document.body.getAttribute('data-csrf') ?? '';
+    const response = await fetch('/api/reviews/availability', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+      body: JSON.stringify({ languages: Array.from(document.querySelectorAll<HTMLInputElement>('input[name="language"]')).map((i) => i.value), sources: ['en'] }),
+    });
+    return { status: response.status, json: (await response.json()) as { unavailable?: unknown } };
+  });
+  check('expert review: the live availability check answers', answer.status === 200 && Array.isArray(answer.json.unavailable), JSON.stringify(answer.json));
+}
 
 // --- Translating on the Translate page ------------------------------------------------------
 /** `failed`: how many results are expected to fail (an item the stand-in refuses on purpose). */

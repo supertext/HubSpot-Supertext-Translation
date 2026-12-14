@@ -16,8 +16,8 @@ import { SupertextClient } from './supertext/client.js';
 import { exportItem, importFile, MAX_UPLOAD_BYTES, tooLarge, type ImportResult } from './translation/files.js';
 import { Catalog, filterRows, ITEM_FILTERS, type ItemFilter } from './translation/catalog.js';
 import { jobItemIds, MAX_BATCH, startJob, type JobDeps } from './translation/jobs.js';
-import { checkReview, handleWebhook, placeReview, quoteReview, type ReviewDeps } from './translation/reviews.js';
-import { hubspotCode, isLanguage, resolvedTarget, supertextCodeOf, supertextSource } from './translation/languages.js';
+import { checkReview, handleWebhook, placeReview, quoteReview, type ReviewDeps, unavailableLanguages } from './translation/reviews.js';
+import { hubspotCode, isLanguage, languageName, resolvedTarget, supertextCodeOf, supertextSource } from './translation/languages.js';
 import { ConnectPage } from './views/connect.js';
 import { JobPanel } from './views/job.js';
 import { appUrl, type PageContext } from './views/layout.js';
@@ -473,6 +473,29 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
   /** Who is ordering: the HubSpot login of the session. */
   const sessionUser = (user: SessionUser) => user.user || (user.userId ? `#${user.userId}` : '');
 
+  /** The chosen languages without expert review yet (`GET /features`), before any item is chosen. */
+  app.post('/api/reviews/availability', async (c) => {
+    const session = await apiSession(c, true);
+    if (session instanceof Response) return session;
+    const { account } = session;
+    const body = (await c.req.json().catch(() => ({}))) as { languages?: unknown; sources?: unknown };
+    const languages = Array.isArray(body.languages) ? body.languages.filter((code): code is string => typeof code === 'string' && account.targets.includes(code)) : [];
+    const sources = Array.isArray(body.sources)
+      ? body.sources.filter((code): code is string => typeof code === 'string' && /^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/.test(code)).slice(0, 20)
+      : [];
+    if (languages.length === 0 || !hasKey(account)) return c.json({ unavailable: [], all: false, message: '' });
+    if (!reviewQuotes.take(account.accountId)) return tooMany(c);
+    const t = tr(c);
+    const unavailable = await unavailableLanguages(reviewDeps, account, languages, sources);
+    const all = unavailable.length > 0 && unavailable.length === new Set(languages).size;
+    const message = all
+      ? t.error({ code: 'reviewUnavailable', message: 'Expert review is not available yet for this language combination.' })
+      : unavailable.length > 0
+        ? t.t('review.unavailableFor', { languages: unavailable.map((code) => languageName(code, t.locale)).join(', ') })
+        : '';
+    return c.json({ unavailable, all, message });
+  });
+
   app.post('/api/reviews/quote', async (c) => {
     const session = await apiSession(c, true);
     if (session instanceof Response) return session;
@@ -507,7 +530,9 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
         token: quote.token,
         summary: t.t('review.price', { price, words: String(quote.words), service: t.t(optimise ? 'review.serviceOptimised' : 'review.serviceExpert'), due }),
         orderLabel: t.t('review.order', { price }),
-        skipped: quote.skipped.map((s) => t.t('review.skipped', { name: s.name, reason: t.error({ code: s.reason, message: s.reason }) })),
+        skipped: quote.skipped.map((s) =>
+          t.t('review.skipped', { name: s.language ? languageName(s.name, t.locale) : s.name, reason: t.error({ code: s.reason, message: s.reason }) }),
+        ),
       });
     } catch (error) {
       const info = errorInfo(error);
