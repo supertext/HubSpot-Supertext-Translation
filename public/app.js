@@ -503,12 +503,16 @@
   }
   Array.prototype.forEach.call(document.querySelectorAll('select[data-combobox]'), combobox);
 
-  // Settings → Classic API: the Classic-only settings (Translation review) show only while it is checked.
+  // Settings → Classic API: the Classic-only settings (Translation review, the supertext.com key links) show only
+  // while it is checked; the platform API's key links only while it is unchecked.
   var classicApi = document.querySelector('input[name="classicApi"]');
   if (classicApi) {
     var showClassic = function () {
       Array.prototype.forEach.call(document.querySelectorAll('[data-classic-only]'), function (element) {
         element.hidden = !classicApi.checked;
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-platform-only]'), function (element) {
+        element.hidden = classicApi.checked;
       });
     };
     classicApi.addEventListener('change', showClassic);

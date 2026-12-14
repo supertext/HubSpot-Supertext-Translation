@@ -150,7 +150,12 @@ export function SettingsPage(props: SettingsPageProps) {
             {t.t('settings.apiKey.classic')}
           </label>
           <p class="help">{t.t('settings.apiKey.classicHint')}</p>
-          <ApiKeyHelp t={t} classic={props.classicApi} />
+          <div data-classic-only hidden={!props.classicApi}>
+            <ApiKeyHelp t={t} classic={true} />
+          </div>
+          <div data-platform-only hidden={props.classicApi}>
+            <ApiKeyHelp t={t} classic={false} />
+          </div>
           {!account.apiKey && props.serverKey && <p class="muted">{t.t('settings.apiKey.server')}</p>}
           {account.apiKey && (
             <label class="inline">

@@ -1126,7 +1126,13 @@ describe('Classic API and the platform API', () => {
     expect((await env.store.getAccount(PORTAL_ID))!.classicApi).toBe(true);
     const settings = await (await env.request('/settings')).text();
     expect(settings).toMatch(/<input type="checkbox" name="classicApi" value="1" checked/);
+    // Both sets of key links are on the page; the box switches them without saving.
+    expect(settings).toMatch(/<div data-classic-only="true"><p class="help">[^]*?https:\/\/www\.supertext\.com\/en\/integrations\/api/);
+    expect(settings).toMatch(/<div data-platform-only="true" hidden=""><p class="help">[^]*?https:\/\/platform\.supertext\.com\/en\/settings\/integrations/);
     await env.saveSettings(V2_SETTINGS);
+    const v2Settings = await (await env.request('/settings')).text();
+    expect(v2Settings).toMatch(/<div data-classic-only="true" hidden=""><p class="help">/);
+    expect(v2Settings).toMatch(/<div data-platform-only="true"><p class="help">/);
     env.supertextRequests.length = 0;
 
     const { job } = await env.translate('site-page', '101', ['de-ch', 'fr-ch']);
