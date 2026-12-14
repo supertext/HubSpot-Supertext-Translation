@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Child } from 'hono/jsx';
 import { LOCALES, type Translator } from '../i18n/index.js';
+import type { MessageKey } from '../i18n/en.js';
 
 /** What every page needs: the language, the current page, the CSRF token and the connected account. */
 export interface PageContext {
@@ -17,6 +18,9 @@ export interface PageContext {
 export const SIGNUP_URL = 'https://www.supertext.com/person/en/account/signin';
 // nosemgrep: node_api_key -- a public URL (the page where the key is generated), not a key
 export const API_KEY_URL = 'https://www.supertext.com/en/integrations/api';
+/** Platform API (API v2): accounts and workspace keys live on platform.supertext.com (Settings → Integrations → API keys). */
+export const PLATFORM_SIGNUP_URL = 'https://platform.supertext.com/en/signup';
+export const PLATFORM_KEY_URL = 'https://platform.supertext.com/en/settings/integrations';
 
 /**
  * The static files' addresses carry a hash of their content (`/static/app.css?v=…`), so a
@@ -117,19 +121,24 @@ export function LanguageLinks(props: { t: Translator; path: string }) {
   );
 }
 
-/** "No Supertext account yet? Create one at supertext.com. Generate your API key at …" with links. */
-export function ApiKeyHelp(props: { t: Translator }) {
+/**
+ * "No Supertext account yet? Create one at supertext.com. Generate your API key at …" with links; with the
+ * platform API (`classic` false) the links go to platform.supertext.com.
+ */
+export function ApiKeyHelp(props: { t: Translator; classic?: boolean }) {
   const { t } = props;
-  const [before, middle, after] = splitTemplate(t.t('apiKeyHelp.text'), ['{signup}', '{apiKey}']);
+  const classic = props.classic !== false;
+  const prefix = classic ? 'apiKeyHelp' : 'apiKeyHelp.platform';
+  const [before, middle, after] = splitTemplate(t.t(`${prefix}.text` as MessageKey), ['{signup}', '{apiKey}']);
   return (
     <p class="help">
       {before}
-      <a href={SIGNUP_URL} target="_blank" rel="noopener">
-        {t.t('apiKeyHelp.signup')}
+      <a href={classic ? SIGNUP_URL : PLATFORM_SIGNUP_URL} target="_blank" rel="noopener">
+        {t.t(`${prefix}.signup` as MessageKey)}
       </a>
       {middle}
-      <a href={API_KEY_URL} target="_blank" rel="noopener">
-        {t.t('apiKeyHelp.apiKey')}
+      <a href={classic ? API_KEY_URL : PLATFORM_KEY_URL} target="_blank" rel="noopener">
+        {t.t(`${prefix}.apiKey` as MessageKey)}
       </a>
       {after}
     </p>

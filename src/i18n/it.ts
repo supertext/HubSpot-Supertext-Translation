@@ -12,6 +12,9 @@ export const it: Messages = {
     'Non ha ancora un account Supertext? {signup}. Generi la Sua chiave API in {apiKey} (richiede il ruolo Admin).',
   'apiKeyHelp.signup': 'Ne crei uno su supertext.com',
   'apiKeyHelp.apiKey': 'supertext.com → Integrations → API',
+  'apiKeyHelp.platform.text': "Non ha ancora un account Supertext? {signup}. Generi la Sua chiave di workspace in {apiKey}.",
+  'apiKeyHelp.platform.signup': "Ne crei uno su platform.supertext.com",
+  'apiKeyHelp.platform.apiKey': "platform.supertext.com → Settings → Integrations → API keys",
 
   'connect.heading': 'Supertext Translation per HubSpot',
   'connect.intro':
@@ -137,7 +140,7 @@ export const it: Messages = {
   'settings.apiKey.heading': 'Chiave API Supertext',
   'settings.apiKey.classic': 'API classica',
   'settings.apiKey.classicHint':
-    'Attivata: l’API classica di Supertext, con una chiave API di supertext.com → Integrations → API. Disattivata: la nuova API di piattaforma di Supertext, con una chiave di workspace (inizia con st_live_).',
+    'Attivata: l’API classica di Supertext, con una chiave API di supertext.com → Integrations → API. Disattivata: la nuova API di piattaforma di Supertext, con una chiave di workspace (inizia con st_live_) di platform.supertext.com → Settings → Integrations → API keys.',
   'settings.apiKey.label': 'Chiave API',
   'settings.apiKey.placeholder': 'Incolli la Sua chiave API Supertext',
   'settings.apiKey.placeholderSaved': 'È salvata una chiave (cifrata). Ne inserisca una nuova per sostituirla.',
@@ -232,6 +235,8 @@ export const it: Messages = {
   'error.unreachable': 'Impossibile raggiungere Supertext: {reason}',
   'error.auth':
     'Autenticazione non riuscita. Verifichi la chiave API Supertext. Non ha ancora un account Supertext? Ne crei uno su https://www.supertext.com/person/en/account/signin. Generi la Sua chiave API in https://www.supertext.com/en/integrations/api (richiede il ruolo Admin).',
+  'error.authPlatform': "Autenticazione non riuscita. Verifichi la chiave di workspace Supertext. Non ha ancora un account Supertext? Ne crei uno su https://platform.supertext.com/en/signup. Generi la Sua chiave di workspace in https://platform.supertext.com/en/settings/integrations (Settings → Integrations → API keys).",
+  'error.noApiKeyPlatform': "Nessuna chiave di workspace Supertext configurata. La aggiunga nelle impostazioni. Non ha ancora un account Supertext? Ne crei uno su https://platform.supertext.com/en/signup. Generi la Sua chiave di workspace in https://platform.supertext.com/en/settings/integrations (Settings → Integrations → API keys).",
   'error.notFound': 'La risorsa Supertext richiesta non è stata trovata.',
   'error.tooLarge': 'Il contenuto è troppo grande per essere tradotto da Supertext in una volta sola.',
   'error.rateLimited': 'Troppe richieste a Supertext. Riprovi tra poco.',
@@ -279,6 +284,8 @@ export const it: Messages = {
     "Supertext ha rifiutato la chiave API. Verifichi di aver copiato l'intera chiave oppure ne generi una nuova su supertext.com → Integrations → API (richiede il ruolo Admin). Non ha ancora un account Supertext? Ne crei uno su supertext.com.",
   'keyCheck.missing':
     'Non è ancora stata inserita alcuna chiave API. Non ha ancora un account Supertext? Ne crei uno su supertext.com. Generi la Sua chiave API su supertext.com → Integrations → API (richiede il ruolo Admin).',
+  'keyCheck.invalid.platform': "Supertext ha rifiutato la chiave di workspace. Verifichi di aver copiato l’intera chiave oppure ne generi una nuova su platform.supertext.com → Settings → Integrations → API keys. Non ha ancora un account Supertext? Ne crei uno su platform.supertext.com.",
+  'keyCheck.missing.platform': "Non è ancora stata inserita alcuna chiave di workspace. Non ha ancora un account Supertext? Ne crei uno su platform.supertext.com. Generi la Sua chiave di workspace in platform.supertext.com → Settings → Integrations → API keys.",
   'keyCheck.unreachable':
     'Non è stato possibile verificare la chiave API perché Supertext non è raggiungibile. Le impostazioni sono salvate; riprovi più tardi.',
   'keyCheck.error':

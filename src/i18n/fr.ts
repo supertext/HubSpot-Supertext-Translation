@@ -12,6 +12,9 @@ export const fr: Messages = {
   'apiKeyHelp.text': 'Pas encore de compte Supertext ? {signup}. Générez votre clé API sous {apiKey} (rôle Admin requis).',
   'apiKeyHelp.signup': 'Créez-en un sur supertext.com',
   'apiKeyHelp.apiKey': 'supertext.com → Integrations → API',
+  'apiKeyHelp.platform.text': "Pas encore de compte Supertext ? {signup}. Générez votre clé d’espace de travail sous {apiKey}.",
+  'apiKeyHelp.platform.signup': "Créez-en un sur platform.supertext.com",
+  'apiKeyHelp.platform.apiKey': "platform.supertext.com → Settings → Integrations → API keys",
 
   'connect.heading': 'Supertext Translation pour HubSpot',
   'connect.intro':
@@ -137,7 +140,7 @@ export const fr: Messages = {
   'settings.apiKey.heading': 'Clé API Supertext',
   'settings.apiKey.classic': 'API classique',
   'settings.apiKey.classicHint':
-    'Coché : l’API classique de Supertext, avec une clé API de supertext.com → Integrations → API. Décoché : la nouvelle API de plateforme de Supertext, avec une clé d’espace de travail (elle commence par st_live_).',
+    'Coché : l’API classique de Supertext, avec une clé API de supertext.com → Integrations → API. Décoché : la nouvelle API de plateforme de Supertext, avec une clé d’espace de travail (elle commence par st_live_) de platform.supertext.com → Settings → Integrations → API keys.',
   'settings.apiKey.label': 'Clé API',
   'settings.apiKey.placeholder': 'Collez votre clé API Supertext',
   'settings.apiKey.placeholderSaved': 'Une clé est enregistrée (chiffrée). Saisissez-en une nouvelle pour la remplacer.',
@@ -232,6 +235,8 @@ export const fr: Messages = {
   'error.unreachable': 'Impossible de joindre Supertext : {reason}',
   'error.auth':
     'L’authentification a échoué. Veuillez vérifier la clé API Supertext. Pas encore de compte Supertext ? Créez-en un sur https://www.supertext.com/person/en/account/signin. Générez votre clé API sous https://www.supertext.com/en/integrations/api (rôle Admin requis).',
+  'error.authPlatform': "L’authentification a échoué. Veuillez vérifier la clé d’espace de travail Supertext. Pas encore de compte Supertext ? Créez-en un sur https://platform.supertext.com/en/signup. Générez votre clé d’espace de travail sur https://platform.supertext.com/en/settings/integrations (Settings → Integrations → API keys).",
+  'error.noApiKeyPlatform': "Aucune clé d’espace de travail Supertext n’est configurée. Ajoutez-la dans les paramètres. Pas encore de compte Supertext ? Créez-en un sur https://platform.supertext.com/en/signup. Générez votre clé d’espace de travail sur https://platform.supertext.com/en/settings/integrations (Settings → Integrations → API keys).",
   'error.notFound': 'La ressource Supertext demandée est introuvable.',
   'error.tooLarge': 'Le contenu est trop volumineux pour être traduit par Supertext en une seule fois.',
   'error.rateLimited': 'Trop de requêtes vers Supertext. Veuillez réessayer dans un instant.',
@@ -278,6 +283,8 @@ export const fr: Messages = {
     'Supertext a refusé la clé API. Vérifiez que vous avez copié la clé entière ou générez-en une nouvelle sur supertext.com → Integrations → API (rôle Admin requis). Pas encore de compte Supertext ? Créez-en un sur supertext.com.',
   'keyCheck.missing':
     "Aucune clé API n'est encore saisie. Pas encore de compte Supertext ? Créez-en un sur supertext.com. Générez votre clé API sur supertext.com → Integrations → API (rôle Admin requis).",
+  'keyCheck.invalid.platform': "Supertext a refusé la clé d’espace de travail. Vérifiez que vous avez copié la clé entière ou générez-en une nouvelle sur platform.supertext.com → Settings → Integrations → API keys. Pas encore de compte Supertext ? Créez-en un sur platform.supertext.com.",
+  'keyCheck.missing.platform': "Aucune clé d’espace de travail n’est encore saisie. Pas encore de compte Supertext ? Créez-en un sur platform.supertext.com. Générez votre clé d’espace de travail sur platform.supertext.com → Settings → Integrations → API keys.",
   'keyCheck.unreachable':
     "La clé API n'a pas pu être vérifiée, car Supertext n'est pas joignable. Les paramètres sont enregistrés ; réessayez plus tard.",
   'keyCheck.error':

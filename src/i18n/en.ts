@@ -13,6 +13,9 @@ export const en = {
     'No Supertext account yet? {signup}. Generate your API key at {apiKey} (requires the Admin role).',
   'apiKeyHelp.signup': 'Create one at supertext.com',
   'apiKeyHelp.apiKey': 'supertext.com → Integrations → API',
+  'apiKeyHelp.platform.text': "No Supertext account yet? {signup}. Generate your workspace key at {apiKey}.",
+  'apiKeyHelp.platform.signup': "Create one at platform.supertext.com",
+  'apiKeyHelp.platform.apiKey': "platform.supertext.com → Settings → Integrations → API keys",
 
   // Connect page
   'connect.heading': 'Supertext Translation for HubSpot',
@@ -145,7 +148,7 @@ export const en = {
   'settings.apiKey.heading': 'Supertext API key',
   'settings.apiKey.classic': 'Classic API',
   'settings.apiKey.classicHint':
-    'Checked: Supertext\'s classic API, with an API key from supertext.com → Integrations → API. Unchecked: Supertext\'s new platform API, with a workspace key (it starts with st_live_).',
+    'Checked: Supertext\'s classic API, with an API key from supertext.com → Integrations → API. Unchecked: Supertext\'s new platform API, with a workspace key (it starts with st_live_) from platform.supertext.com → Settings → Integrations → API keys.',
   'settings.apiKey.label': 'API key',
   'settings.apiKey.placeholder': 'Paste your Supertext API key',
   'settings.apiKey.placeholderSaved': 'A key is saved (stored encrypted). Enter a new one to replace it.',
@@ -241,6 +244,8 @@ export const en = {
   'error.unreachable': 'Could not reach Supertext: {reason}',
   'error.auth':
     'Authentication failed. Please check the Supertext API key. No Supertext account yet? Create one at https://www.supertext.com/person/en/account/signin. Generate your API key at https://www.supertext.com/en/integrations/api (requires the Admin role).',
+  'error.authPlatform': "Authentication failed. Please check the Supertext workspace key. No Supertext account yet? Create one at https://platform.supertext.com/en/signup. Generate your workspace key at https://platform.supertext.com/en/settings/integrations (Settings → Integrations → API keys).",
+  'error.noApiKeyPlatform': "No Supertext workspace key configured. Add it under Settings. No Supertext account yet? Create one at https://platform.supertext.com/en/signup. Generate your workspace key at https://platform.supertext.com/en/settings/integrations (Settings → Integrations → API keys).",
   'error.notFound': 'The requested Supertext resource was not found.',
   'error.tooLarge': 'The content is too large for Supertext to translate in one go.',
   'error.rateLimited': 'Too many requests to Supertext. Please try again shortly.',
@@ -287,6 +292,8 @@ export const en = {
     'Supertext rejected the API key. Check that you copied the whole key, or generate a new one at supertext.com → Integrations → API (requires the Admin role). No Supertext account yet? Create one at supertext.com.',
   'keyCheck.missing':
     'No API key is set yet. No Supertext account yet? Create one at supertext.com. Generate your API key at supertext.com → Integrations → API (requires the Admin role).',
+  'keyCheck.invalid.platform': "Supertext rejected the workspace key. Check that you copied the whole key, or generate a new one at platform.supertext.com → Settings → Integrations → API keys. No Supertext account yet? Create one at platform.supertext.com.",
+  'keyCheck.missing.platform': "No workspace key is set yet. No Supertext account yet? Create one at platform.supertext.com. Generate your workspace key at platform.supertext.com → Settings → Integrations → API keys.",
   'keyCheck.unreachable':
     "The API key couldn't be checked because Supertext can't be reached. The settings are saved; check again later.",
   'keyCheck.error':

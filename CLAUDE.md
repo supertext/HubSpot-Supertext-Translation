@@ -22,6 +22,7 @@ Everywhere an administrator enters or is told about the API key — the settings
 
 - Create a Supertext account (or log in): https://www.supertext.com/person/en/account/signin
 - Generate the AI API key: https://www.supertext.com/en/integrations/api (supertext.com → Integrations → API; requires the **Admin** role)
+- Platform API (*Classic API* unticked): accounts at https://platform.supertext.com/en/signup, workspace keys at https://platform.supertext.com/en/settings/integrations (platform.supertext.com → Settings → Integrations → API keys). The key help, the key check and the v2 errors link there (`PLATFORM_SIGNUP_URL`, `PLATFORM_KEY_URL` in `src/views/layout.tsx`, `KEY_LINKS_V2` in `src/supertext/client.ts`, the `…platform` / `…Platform` message keys).
 
 Wording: "No Supertext account yet? Create one at supertext.com. Generate your API key at supertext.com → Integrations → API (requires the Admin role)." In the UI, links open in a new tab (`target="_blank" rel="noopener"`).
 

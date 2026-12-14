@@ -237,6 +237,9 @@ export class SupertextClient {
 const KEY_LINKS =
   'No Supertext account yet? Create one at https://www.supertext.com/person/en/account/signin. Generate your API key at https://www.supertext.com/en/integrations/api (requires the Admin role).';
 
+const KEY_LINKS_V2 =
+  'No Supertext account yet? Create one at https://platform.supertext.com/en/signup. Generate your workspace key at https://platform.supertext.com/en/settings/integrations (Settings → Integrations → API keys).';
+
 /** The SDK's error codes (shared by all Supertext SDKs, v1 and v2) → the app's error codes and English messages. */
 export function fromSdk(error: unknown): unknown {
   if (error instanceof SdkErrorV2) return fromSdkV2(error);
@@ -314,9 +317,9 @@ function fromSdkV2(error: SdkErrorV2): unknown {
     });
   switch (error.code) {
     case 'missing_api_key':
-      return make('noApiKey', `No Supertext API key configured. ${KEY_LINKS}`, {}, false);
+      return make('noApiKey', `No Supertext workspace key configured. ${KEY_LINKS_V2}`, { platform: 1 }, false);
     case 'authentication_failure':
-      return make('auth', `Authentication failed. Please check the Supertext API key. ${KEY_LINKS}`);
+      return make('auth', `Authentication failed. Please check the Supertext workspace key. ${KEY_LINKS_V2}`, { platform: 1 });
     case 'insufficient_credit':
       return make('insufficientCredit', 'Your Supertext credit is used up. Please top up your Supertext account.');
     case 'invalid_request':

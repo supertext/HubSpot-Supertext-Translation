@@ -327,6 +327,7 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
           ctx: pageContext(t, 'translate', session),
           account,
           hasKey: hasKey(account),
+          classicApi: usesClassicApi(config, account),
           reviews: hasKey(account) && !usesClassicApi(config, account),
           kinds: kbMissing ? [...kinds, 'kb-article'] : kinds,
           kind,
@@ -599,8 +600,8 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
     if (!check) return c.json({ ok: false, message: t.t('keyCheck.error', { status: '?' }) });
     return c.json({
       ok: check.status === 'ok',
-      message: keyCheckText(t, check),
-      html: (await KeyCheckMessage({ t, check })).toString(),
+      message: keyCheckText(t, check, classic),
+      html: (await KeyCheckMessage({ t, check, classic })).toString(),
     });
   });
 

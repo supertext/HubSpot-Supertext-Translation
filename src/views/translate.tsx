@@ -28,6 +28,8 @@ export interface TranslatePageProps {
   ctx: PageContext;
   account: Account;
   hasKey: boolean;
+  /** *Classic API* is on (the key help links to supertext.com, else to platform.supertext.com). */
+  classicApi?: boolean;
   /** Reviewed translation (AI + linguist) can be ordered: a key and the platform API. */
   reviews?: boolean;
   /** The kinds offered (the knowledge base only with its scopes). */
@@ -76,7 +78,7 @@ export function TranslatePage(props: TranslatePageProps) {
       <h1>{heading}</h1>
       <p class="intro">{t.t('translate.intro')}</p>
 
-      {!props.hasKey && <NoKey ctx={ctx} />}
+      {!props.hasKey && <NoKey ctx={ctx} classic={props.classicApi !== false} />}
       {targets.length === 0 && <NoLanguages ctx={ctx} />}
 
       {targets.length > 0 && <form id="search-form" method="get" action="/" hidden></form>}
@@ -350,7 +352,7 @@ function VersionIcon(props: { done: boolean }) {
   );
 }
 
-function NoKey(props: { ctx: PageContext }) {
+function NoKey(props: { ctx: PageContext; classic: boolean }) {
   const { t } = props.ctx;
   const [before, after] = splitTemplate(t.t('translate.noKey.text'), ['{settings}']);
   return (
@@ -361,7 +363,7 @@ function NoKey(props: { ctx: PageContext }) {
         <a href="/settings">{t.t('translate.noKey.settings')}</a>
         {after}
       </p>
-      <ApiKeyHelp t={t} />
+      <ApiKeyHelp t={t} classic={props.classic} />
     </Notice>
   );
 }

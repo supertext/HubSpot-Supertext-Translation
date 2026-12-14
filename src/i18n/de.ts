@@ -12,6 +12,9 @@ export const de: Messages = {
     'Noch kein Supertext-Konto? {signup}. Generieren Sie Ihren API-Schlüssel unter {apiKey} (erfordert die Admin-Rolle).',
   'apiKeyHelp.signup': 'Erstellen Sie eines auf supertext.com',
   'apiKeyHelp.apiKey': 'supertext.com → Integrations → API',
+  'apiKeyHelp.platform.text': "Noch kein Supertext-Konto? {signup}. Ihren Workspace-Schlüssel erstellen Sie unter {apiKey}.",
+  'apiKeyHelp.platform.signup': "Erstellen Sie eines auf platform.supertext.com",
+  'apiKeyHelp.platform.apiKey': "platform.supertext.com → Settings → Integrations → API keys",
 
   'connect.heading': 'Supertext Translation für HubSpot',
   'connect.intro':
@@ -139,7 +142,7 @@ export const de: Messages = {
   'settings.apiKey.heading': 'Supertext-API-Schlüssel',
   'settings.apiKey.classic': 'Klassische API',
   'settings.apiKey.classicHint':
-    'Aktiviert: die klassische API von Supertext, mit einem API-Schlüssel von supertext.com → Integrations → API. Deaktiviert: die neue Plattform-API von Supertext, mit einem Workspace-Schlüssel (er beginnt mit st_live_).',
+    'Aktiviert: die klassische API von Supertext, mit einem API-Schlüssel von supertext.com → Integrations → API. Deaktiviert: die neue Plattform-API von Supertext, mit einem Workspace-Schlüssel (er beginnt mit st_live_) von platform.supertext.com → Settings → Integrations → API keys.',
   'settings.apiKey.label': 'API-Schlüssel',
   'settings.apiKey.placeholder': 'Fügen Sie Ihren Supertext-API-Schlüssel ein',
   'settings.apiKey.placeholderSaved':
@@ -235,6 +238,8 @@ export const de: Messages = {
   'error.unreachable': 'Supertext ist nicht erreichbar: {reason}',
   'error.auth':
     'Authentifizierung fehlgeschlagen. Bitte prüfen Sie den Supertext-API-Schlüssel. Noch kein Supertext-Konto? Erstellen Sie eines auf https://www.supertext.com/person/en/account/signin. Generieren Sie Ihren API-Schlüssel unter https://www.supertext.com/en/integrations/api (erfordert die Admin-Rolle).',
+  'error.authPlatform': "Authentifizierung fehlgeschlagen. Bitte prüfen Sie den Supertext-Workspace-Schlüssel. Noch kein Supertext-Konto? Erstellen Sie eines auf https://platform.supertext.com/en/signup. Ihren Workspace-Schlüssel erstellen Sie unter https://platform.supertext.com/en/settings/integrations (Settings → Integrations → API keys).",
+  'error.noApiKeyPlatform': "Kein Supertext-Workspace-Schlüssel eingerichtet. Fügen Sie ihn unter Einstellungen hinzu. Noch kein Supertext-Konto? Erstellen Sie eines auf https://platform.supertext.com/en/signup. Ihren Workspace-Schlüssel erstellen Sie unter https://platform.supertext.com/en/settings/integrations (Settings → Integrations → API keys).",
   'error.notFound': 'Die angeforderte Supertext-Ressource wurde nicht gefunden.',
   'error.tooLarge': 'Der Inhalt ist zu gross, um ihn bei Supertext in einem Durchgang zu übersetzen.',
   'error.rateLimited': 'Zu viele Anfragen an Supertext. Bitte versuchen Sie es in Kürze erneut.',
@@ -282,6 +287,8 @@ export const de: Messages = {
     'Supertext hat den API-Schlüssel abgelehnt. Prüfen Sie, ob Sie den ganzen Schlüssel kopiert haben, oder erstellen Sie einen neuen unter supertext.com → Integrations → API (erfordert die Rolle Admin). Noch kein Supertext-Konto? Erstellen Sie eines auf supertext.com.',
   'keyCheck.missing':
     'Es ist noch kein API-Schlüssel eingetragen. Noch kein Supertext-Konto? Erstellen Sie eines auf supertext.com. Ihren API-Schlüssel erstellen Sie unter supertext.com → Integrations → API (erfordert die Rolle Admin).',
+  'keyCheck.invalid.platform': "Supertext hat den Workspace-Schlüssel abgelehnt. Prüfen Sie, ob Sie den ganzen Schlüssel kopiert haben, oder erstellen Sie einen neuen unter platform.supertext.com → Settings → Integrations → API keys. Noch kein Supertext-Konto? Erstellen Sie eines auf platform.supertext.com.",
+  'keyCheck.missing.platform': "Es ist noch kein Workspace-Schlüssel eingetragen. Noch kein Supertext-Konto? Erstellen Sie eines auf platform.supertext.com. Ihren Workspace-Schlüssel erstellen Sie unter platform.supertext.com → Settings → Integrations → API keys.",
   'keyCheck.unreachable':
     'Der API-Schlüssel konnte nicht geprüft werden, weil Supertext nicht erreichbar ist. Die Einstellungen sind gespeichert; prüfen Sie ihn später erneut.',
   'keyCheck.error':

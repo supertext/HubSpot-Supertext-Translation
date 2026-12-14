@@ -16,26 +16,45 @@ import {
   supportsPoliteness,
 } from '../translation/languages.js';
 import { releaseUrl, VERSION } from '../version.js';
-import { API_KEY_URL, ApiKeyHelp, LANGUAGE_NAMES, Layout, Notice, SIGNUP_URL, splitTemplate, type PageContext } from './layout.js';
+import {
+  API_KEY_URL,
+  ApiKeyHelp,
+  LANGUAGE_NAMES,
+  Layout,
+  Notice,
+  PLATFORM_KEY_URL,
+  PLATFORM_SIGNUP_URL,
+  SIGNUP_URL,
+  splitTemplate,
+  type PageContext,
+} from './layout.js';
 import { LOCALES } from '../i18n/index.js';
 
 /** The key check result in the interface language (the Commando Center's wording). */
-export function keyCheckText(t: Translator, check: ApiKeyCheck): string {
-  return t.t(`keyCheck.${check.status}`, { status: check.httpStatus ?? check.errorCode ?? '?' });
+export function keyCheckText(t: Translator, check: ApiKeyCheck, classic = true): string {
+  const params = { status: check.httpStatus ?? check.errorCode ?? '?' };
+  if (!classic && (check.status === 'invalid' || check.status === 'missing')) return t.t(`keyCheck.${check.status}.platform`, params);
+  return t.t(`keyCheck.${check.status}`, params);
 }
 
-/** The key check message, with "supertext.com" and "supertext.com → Integrations → API" as links (new tab). */
-export function KeyCheckMessage(props: { t: Translator; check: ApiKeyCheck }) {
-  const parts = keyCheckText(props.t, props.check).split(/(supertext\.com → Integrations → API|supertext\.com)/);
+/**
+ * The key check message with its links (new tab): "supertext.com" and "supertext.com → Integrations → API" for the
+ * Classic API, "platform.supertext.com" and "platform.supertext.com → Settings → Integrations → API keys" for the platform API.
+ */
+export function KeyCheckMessage(props: { t: Translator; check: ApiKeyCheck; classic?: boolean }) {
+  const classic = props.classic !== false;
+  const links: Record<string, string> = classic
+    ? { 'supertext.com → Integrations → API': API_KEY_URL, 'supertext.com': SIGNUP_URL }
+    : { 'platform.supertext.com → Settings → Integrations → API keys': PLATFORM_KEY_URL, 'platform.supertext.com': PLATFORM_SIGNUP_URL };
+  const pattern = classic
+    ? /(supertext\.com → Integrations → API|supertext\.com)/
+    : /(platform\.supertext\.com → Settings → Integrations → API keys|platform\.supertext\.com)/;
+  const parts = keyCheckText(props.t, props.check, classic).split(pattern);
   return (
     <span class={`key-check ${props.check.status}`}>
       {parts.map((part) =>
-        part === 'supertext.com → Integrations → API' ? (
-          <a href={API_KEY_URL} target="_blank" rel="noopener">
-            {part}
-          </a>
-        ) : part === 'supertext.com' ? (
-          <a href={SIGNUP_URL} target="_blank" rel="noopener">
+        links[part] ? (
+          <a href={links[part]} target="_blank" rel="noopener">
             {part}
           </a>
         ) : (
@@ -131,7 +150,7 @@ export function SettingsPage(props: SettingsPageProps) {
             {t.t('settings.apiKey.classic')}
           </label>
           <p class="help">{t.t('settings.apiKey.classicHint')}</p>
-          <ApiKeyHelp t={t} />
+          <ApiKeyHelp t={t} classic={props.classicApi} />
           {!account.apiKey && props.serverKey && <p class="muted">{t.t('settings.apiKey.server')}</p>}
           {account.apiKey && (
             <label class="inline">
@@ -142,7 +161,7 @@ export function SettingsPage(props: SettingsPageProps) {
           {check && (
             <p class="key-check-line" id="key-check">
               <strong>{t.t('settings.keyCheck.label')}</strong>{' '}
-              <KeyCheckMessage t={t} check={check} />{' '}
+              <KeyCheckMessage t={t} check={check} classic={props.classicApi} />{' '}
               <span class="muted">
                 {t.t('settings.keyCheck.at', {
                   time: new Date(check.checkedAt).toLocaleString(t.locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }),

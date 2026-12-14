@@ -71,7 +71,9 @@ export function translator(locale: Locale): Translator {
       return t(`${key}.${form}` as MessageKey, { count, ...params });
     },
     error: (info) => {
-      const key = `error.${info.code}`;
+      // Platform API errors (params.platform) have their own texts with platform.supertext.com's links.
+      const platformKey = `error.${info.code}Platform`;
+      const key = info.params?.platform && platformKey in messages ? platformKey : `error.${info.code}`;
       const text = info.code && key in messages ? t(key as MessageKey, info.params) : info.message;
       return info.detail ? `${text} (${info.detail})` : text;
     },

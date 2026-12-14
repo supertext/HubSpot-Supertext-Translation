@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { fromSdk, SupertextClient } from '../src/supertext/client.js';
 import { SupertextError as SdkError } from 'supertext-sdk/v1';
+import { SupertextError as SdkErrorV2 } from 'supertext-sdk/v2';
+import { translator } from '../src/i18n/index.js';
+import { keyCheckText } from '../src/views/settings.js';
 
 // The protocol itself is tested in the SDK repository; here only the app's layer.
 describe('the app layer over the Supertext SDK', () => {
@@ -100,5 +103,19 @@ describe('the app layer over the Supertext SDK', () => {
     expect(new SupertextClient({ classic: true, apiKey: 'k', reviewEndpoint: '' }).forReview(true).endpoint).toBe('https://api.supertext.com/v1/');
     const same = new SupertextClient({ classic: true, apiKey: 'k', endpoint: 'https://api.test/v1/', reviewEndpoint: 'https://api.test/v1' });
     expect(same.forReview(true)).toBe(same);
+  });
+
+  it('links platform API key errors to platform.supertext.com, Classic API ones to supertext.com', () => {
+    const v2 = fromSdk(new SdkErrorV2('authentication_failure', { status: 401 })) as SdkError & { code: string; params: Record<string, string | number> };
+    expect(v2.code).toBe('auth');
+    expect(v2.message).toContain('https://platform.supertext.com/en/settings/integrations');
+    expect(v2.message).toContain('https://platform.supertext.com/en/signup');
+    const de = translator('de');
+    expect(de.error({ code: v2.code, message: v2.message, params: v2.params })).toContain('platform.supertext.com/en/settings/integrations');
+    const v1 = fromSdk(new SdkError('authentication_failure', { status: 401 })) as SdkError & { code: string; params: Record<string, string | number> };
+    expect(de.error({ code: v1.code, message: v1.message, params: v1.params })).toContain('https://www.supertext.com/en/integrations/api');
+    const check = { status: 'invalid', checkedAt: '', httpStatus: 401, errorCode: null, fingerprint: '' } as const;
+    expect(keyCheckText(de, check, false)).toContain('platform.supertext.com → Settings → Integrations → API keys');
+    expect(keyCheckText(de, check)).toContain('supertext.com → Integrations → API');
   });
 });
