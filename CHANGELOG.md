@@ -4,6 +4,7 @@ All notable changes to Supertext Translation for HubSpot.
 
 ## Unreleased
 
+- Security: node-html-parser 9.0.22 (css-select 7, css-what 8.1.0), which fixes a moderate css-what advisory.
 - New: *Environment* under Settings → Supertext API key: Live (default), Staging or Testing, with the API address in use shown next to it; it follows *Classic API*. Translation review works on Live only.
 - Changed: the *Classic API* help now reads "Choose between the Classic Supertext API and the new Platform API (Recommended)."
 - Fixed: Settings → *Supertext API key*: the account and key links switch between supertext.com and platform.supertext.com as soon as *Classic API* is ticked or unticked, not only after saving.
