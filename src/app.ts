@@ -473,6 +473,26 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
   /** Who is ordering: the HubSpot login of the session. */
   const sessionUser = (user: SessionUser) => user.user || (user.userId ? `#${user.userId}` : '');
 
+  /**
+   * What a price leaves out, one line each: the languages without expert review together
+   * ("Expert review is not available yet for: Dutch, Spanish."), then each item with the language
+   * it was left out for ("About us → German (Switzerland): …").
+   */
+  const reviewSkipped = (t: ReturnType<typeof tr>, skipped: { name: string; reason: string; language?: boolean; target?: string }[]): string[] => {
+    const languages = skipped.filter((s) => s.language).map((s) => languageName(s.name, t.locale));
+    return [
+      ...(languages.length > 0 ? [t.t('review.unavailableFor', { languages: languages.join(', ') })] : []),
+      ...skipped
+        .filter((s) => !s.language)
+        .map((s) =>
+          t.t('review.skipped', {
+            name: s.target ? `${s.name} → ${languageName(s.target, t.locale)}` : s.name,
+            reason: t.error({ code: s.reason, message: s.reason }),
+          }),
+        ),
+    ];
+  };
+
   /** The chosen languages without expert review yet (`GET /features`), before any item is chosen. */
   app.post('/api/reviews/availability', async (c) => {
     const session = await apiSession(c, true);
@@ -530,13 +550,7 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
         token: quote.token,
         summary: t.t('review.price', { price, words: String(quote.words), service: t.t(optimise ? 'review.serviceOptimised' : 'review.serviceExpert'), due }),
         orderLabel: t.t('review.order', { price }),
-        skipped: quote.skipped.map((s) =>
-          t.t('review.skipped', {
-            // The item and the language it was left out for ("About us → German (Switzerland)"), or the whole language.
-            name: s.language ? languageName(s.name, t.locale) : s.target ? `${s.name} → ${languageName(s.target, t.locale)}` : s.name,
-            reason: t.error({ code: s.reason, message: s.reason }),
-          }),
-        ),
+        skipped: reviewSkipped(t, quote.skipped),
       });
     } catch (error) {
       const info = errorInfo(error);

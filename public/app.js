@@ -68,13 +68,17 @@
       }
     };
     form.addEventListener('change', function (event) {
-      if (event.target && (event.target.name === 'language' || event.target.name === 'item')) updateButton();
+      if (event.target && (event.target.name === 'language' || event.target.name === 'item')) {
+        message.textContent = ''; // an earlier "Select an item…" no longer applies
+        updateButton();
+      }
     });
     if (selectAll) {
       selectAll.addEventListener('change', function () {
         Array.prototype.forEach.call(form.querySelectorAll('input[name="item"]'), function (input) {
           input.checked = selectAll.checked;
         });
+        message.textContent = '';
         updateButton();
       });
     }

@@ -79,7 +79,7 @@ describe('expert review', () => {
     // With a language that has it: quoted, the other one named as left out.
     const some = await quote(env, { languages: ['nl', 'de-ch'] });
     expect(some.status).toBe(200);
-    expect(String(some.json.skipped)).toContain('Dutch: Expert review is not available yet');
+    expect(some.json.skipped).toEqual(['Expert review is not available yet for: Dutch.']);
     // The page can hide Optimise your review and the briefing for it.
     expect(await (await env.request('/?kind=site-page')).text()).toContain('<div id="review-options">');
   });
@@ -106,7 +106,7 @@ describe('expert review', () => {
     expect(refused.json.error?.code).toBe('reviewUnavailable');
     const mixed = await quote(env, { languages: ['sv', 'de-ch'], optimise: true });
     expect(mixed.status).toBe(200);
-    expect(String(mixed.json.skipped)).toContain('Swedish: Expert review is not available yet');
+    expect(mixed.json.skipped).toEqual(['Expert review is not available yet for: Swedish.']);
   });
 
   it('names the language an item was left out for', async () => {
