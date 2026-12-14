@@ -4,7 +4,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { ApiKeyCheck } from 'supertext-sdk/v1';
 import { MAX_BODY_BYTES, RateLimiter } from './auth/limits.js';
 import { newSessionEpoch, SESSION_COOKIE, SESSION_DAYS, Sessions, STATE_COOKIE, type SessionUser } from './auth/session.js';
-import { serverApiKey, usesClassicApi, type Config } from './config.js';
+import { apiBaseUrl, environmentOf, serverApiKey, SUPERTEXT_ENVIRONMENTS, usesClassicApi, type Config, type SupertextEnvironment } from './config.js';
 import { authorizeUrl, exchangeCode, HubSpotClient, uninstallApp, type OAuthOptions } from './hubspot/client.js';
 import { getDraft, getItem, isKind, KINDS, MAX_LISTED, summary, type Kind } from './hubspot/content.js';
 import { TokenManager } from './hubspot/tokens.js';
@@ -74,10 +74,11 @@ export function services(deps: AppDeps) {
     new SupertextClient({
       apiKey: account.apiKey || serverApiKey(config, account.accountId, usesClassicApi(config, account)),
       classic: usesClassicApi(config, account),
-      endpoint: config.supertextEndpoint || undefined,
-      endpointV2: config.supertextEndpointV2 || undefined,
+      endpoint: apiBaseUrl(config, true, environmentOf(account)),
+      endpointV2: apiBaseUrl(config, false, environmentOf(account)),
       // Languages with Translation review on go through the review service (see SupertextClient.forReview).
-      reviewEndpoint: config.reviewUrl,
+      // It forwards to the live API only, so staging and testing translate directly.
+      reviewEndpoint: environmentOf(account) === 'live' ? config.reviewUrl : '',
       fetch: deps.fetch,
     });
   const reporting = new Reporting({ config, store: deps.store, fetch: deps.fetch, onTask: deps.onJob });
@@ -572,25 +573,28 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
     if (session instanceof Response) return session;
     const t = tr(c);
     if (!keyChecks.take(session.account.accountId)) return c.json({ ok: false, message: t.t('error.tooManyRequests') }, 429);
-    const body = (await c.req.json().catch(() => ({}))) as { apiKey?: string; classicApi?: boolean };
+    const body = (await c.req.json().catch(() => ({}))) as { apiKey?: string; classicApi?: boolean; environment?: string };
     const typed = body.apiKey?.trim() ?? '';
     const saved = reporting.apiKey(session.account);
     const savedClassic = usesClassicApi(config, session.account);
     // The checkbox as it is on the page (it may not be saved yet).
     const classic = typeof body.classicApi === 'boolean' ? body.classicApi : savedClassic;
+    // The environment as it is on the page, too.
+    const savedEnvironment = environmentOf(session.account);
+    const environment = body.environment === undefined ? savedEnvironment : environmentOf({ environment: body.environment });
     let check: ApiKeyCheck | null;
-    if ((!typed || typed === saved) && classic === savedClassic) {
+    if ((!typed || typed === saved) && classic === savedClassic && environment === savedEnvironment) {
       // The saved key: the same check as after saving, stored and reported when its status changed.
       check = (await reporting.run(session.account, 'testConnection'))?.check ?? null;
     } else {
-      // A key typed (or the Classic API changed) but not saved yet: only checked, nothing stored or reported.
+      // A key typed (or the Classic API or environment changed) but not saved yet: only checked, nothing stored or reported.
       const key = typed || session.account.apiKey || serverApiKey(config, session.account.accountId, classic);
       check = key
         ? await new SupertextClient({
             apiKey: key,
             classic,
-            endpoint: config.supertextEndpoint || undefined,
-            endpointV2: config.supertextEndpointV2 || undefined,
+            endpoint: apiBaseUrl(config, true, environment),
+            endpointV2: apiBaseUrl(config, false, environment),
             fetch: deps.fetch,
           })
             .checkApiKey()
@@ -952,6 +956,7 @@ export function createApp(deps: AppDeps, built: ReturnType<typeof services> = se
 
     const apiKey = field('apiKey').trim();
     account.classicApi = field('classicApi') === '1';
+    if ((SUPERTEXT_ENVIRONMENTS as readonly string[]).includes(field('environment'))) account.environment = field('environment') as SupertextEnvironment;
     // Removing the key also removes one that can't be decrypted (saveAccount keeps that otherwise).
     if (field('removeKey') === '1') {
       account.apiKey = '';

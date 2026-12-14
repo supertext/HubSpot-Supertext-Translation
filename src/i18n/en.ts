@@ -147,8 +147,11 @@ export const en = {
     "Saved, except these codes, which aren't Supertext codes (pick one from the list, for example de-CH or es): {codes}.",
   'settings.apiKey.heading': 'Supertext API key',
   'settings.apiKey.classic': 'Classic API',
-  'settings.apiKey.classicHint':
-    'Checked: Supertext\'s classic API, with an API key from supertext.com → Integrations → API. Unchecked: Supertext\'s new platform API, with a workspace key (it starts with st_live_) from platform.supertext.com → Settings → Integrations → API keys.',
+  'settings.apiKey.classicHint': 'Choose between the Classic Supertext API and the new Platform API (Recommended).',
+  'settings.apiKey.environment': 'Environment',
+  'settings.apiKey.environment.live': 'Live',
+  'settings.apiKey.environment.staging': 'Staging',
+  'settings.apiKey.environment.testing': 'Testing',
   'settings.apiKey.label': 'API key',
   'settings.apiKey.placeholder': 'Paste your Supertext API key',
   'settings.apiKey.placeholderSaved': 'A key is saved (stored encrypted). Enter a new one to replace it.',

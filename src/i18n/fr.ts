@@ -139,8 +139,11 @@ export const fr: Messages = {
     'Enregistré, sauf ces codes, qui ne sont pas des codes Supertext (choisissez-en un dans la liste, par exemple de-CH ou es) : {codes}.',
   'settings.apiKey.heading': 'Clé API Supertext',
   'settings.apiKey.classic': 'API classique',
-  'settings.apiKey.classicHint':
-    'Coché : l’API classique de Supertext, avec une clé API de supertext.com → Integrations → API. Décoché : la nouvelle API de plateforme de Supertext, avec une clé d’espace de travail (elle commence par st_live_) de platform.supertext.com → Settings → Integrations → API keys.',
+  'settings.apiKey.classicHint': 'Choisissez entre l’API Supertext classique et la nouvelle API Platform (recommandée).',
+  'settings.apiKey.environment': 'Environnement',
+  'settings.apiKey.environment.live': 'Production',
+  'settings.apiKey.environment.staging': 'Préproduction',
+  'settings.apiKey.environment.testing': 'Test',
   'settings.apiKey.label': 'Clé API',
   'settings.apiKey.placeholder': 'Collez votre clé API Supertext',
   'settings.apiKey.placeholderSaved': 'Une clé est enregistrée (chiffrée). Saisissez-en une nouvelle pour la remplacer.',

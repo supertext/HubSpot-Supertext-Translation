@@ -291,6 +291,8 @@
       var classicInput = document.querySelector('input[name="classicApi"]');
       var request = { apiKey: keyInput ? keyInput.value : '' };
       if (classicInput) request.classicApi = classicInput.checked;
+      var environmentInput = document.querySelector('select[name="environment"]');
+      if (environmentInput) request.environment = environmentInput.value;
       api('POST', '/api/test', request).then(function (result) {
         test.disabled = false;
         test.textContent = label;
@@ -516,6 +518,19 @@
       });
     };
     classicApi.addEventListener('change', showClassic);
+  }
+
+  // Settings → Environment: the API address next to it follows the environment and the Classic API box.
+  var environment = document.querySelector('select[name="environment"]');
+  var apiUrl = document.getElementById('api-url');
+  if (environment && apiUrl) {
+    var showUrl = function () {
+      var option = environment.options[environment.selectedIndex];
+      var classic = !classicApi || classicApi.checked;
+      apiUrl.textContent = option.getAttribute(classic ? 'data-classic-url' : 'data-platform-url');
+    };
+    environment.addEventListener('change', showUrl);
+    if (classicApi) classicApi.addEventListener('change', showUrl);
   }
 
   var disconnect = document.getElementById('disconnect-form');

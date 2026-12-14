@@ -141,8 +141,11 @@ export const de: Messages = {
     'Gespeichert, ausser diesen Codes, die keine Supertext-Codes sind (wählen Sie einen aus der Liste, zum Beispiel de-CH oder es): {codes}.',
   'settings.apiKey.heading': 'Supertext-API-Schlüssel',
   'settings.apiKey.classic': 'Klassische API',
-  'settings.apiKey.classicHint':
-    'Aktiviert: die klassische API von Supertext, mit einem API-Schlüssel von supertext.com → Integrations → API. Deaktiviert: die neue Plattform-API von Supertext, mit einem Workspace-Schlüssel (er beginnt mit st_live_) von platform.supertext.com → Settings → Integrations → API keys.',
+  'settings.apiKey.classicHint': 'Wählen Sie zwischen der klassischen Supertext-API und der neuen Platform-API (empfohlen).',
+  'settings.apiKey.environment': 'Umgebung',
+  'settings.apiKey.environment.live': 'Live',
+  'settings.apiKey.environment.staging': 'Staging',
+  'settings.apiKey.environment.testing': 'Test',
   'settings.apiKey.label': 'API-Schlüssel',
   'settings.apiKey.placeholder': 'Fügen Sie Ihren Supertext-API-Schlüssel ein',
   'settings.apiKey.placeholderSaved':

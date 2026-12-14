@@ -147,6 +147,8 @@ await Promise.all([page.waitForURL(`${appUrl}/settings`), page.click('text=Conne
 check('connected to HubSpot (stand-in OAuth)', page.url() === `${appUrl}/settings`, page.url());
 check('settings: no API key typed in (the server\'s is used)', (await page.locator('input[name="apiKey"]').inputValue()) === '');
 check('settings: a new installation has the Classic API checked', await page.isChecked('input[name="classicApi"]'));
+check('settings: a new installation talks to the live Supertext API', (await page.locator('select[name="environment"]').inputValue()) === 'live');
+check('settings: the address in use is the live one', (await page.locator('#api-url').textContent()) === 'https://api.supertext.com/v1/', (await page.locator('#api-url').textContent()) ?? '');
 if (!classic) await page.uncheck('input[name="classicApi"]');
 await page.selectOption('select[name="sourceLanguage"]', 'en');
 for (const [code, supertext] of Object.entries(TARGETS)) {

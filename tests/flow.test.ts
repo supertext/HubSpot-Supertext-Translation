@@ -1207,6 +1207,39 @@ describe('Classic API and the platform API', () => {
     expect(job.items[0]).toMatchObject({ state: 'failed', error: { code: 'insufficientCredit' } });
   });
 
+  it('talks to the environment chosen under Settings, for both APIs, and shows its address', async () => {
+    const env = setup({ SUPERTEXT_REVIEW_URL: 'https://review.test/v1/' });
+    await env.connect();
+    // Live by default, with the live address of the API the box chooses.
+    const live = await (await env.request('/settings')).text();
+    expect(live).toMatch(/<option value="live" selected="" data-classic-url="https:\/\/api\.supertext\.com\/v1\/" data-platform-url="https:\/\/api-platform\.supertext\.com\/v1\/">Live<\/option>/);
+    expect(live).toContain('<code id="api-url">https://api.supertext.com/v1/</code>');
+
+    // Staging, Classic API: translations go to the staging API, not through the review service (it forwards to live only).
+    await env.saveSettings([...STANDARD_SETTINGS, ['environment', 'staging'], ['review', 'de-ch']]);
+    expect((await env.store.getAccount(PORTAL_ID))!.environment).toBe('staging');
+    expect(await (await env.request('/settings')).text()).toContain('<code id="api-url">https://api.staging.supertext.com/v1/</code>');
+    env.supertextRequests.length = 0;
+    const classic = await env.translate('site-page', '101', ['de-ch']);
+    expect(classic.job.items[0]).toMatchObject({ state: 'created' });
+    expect(translateCalls(env)[0]).toBe('POST api.staging.supertext.com/v1/translate/ai/file');
+    expect(env.supertextRequests.some((call) => call.includes('review.test'))).toBe(false);
+
+    // Testing, platform API.
+    await env.saveSettings([...V2_SETTINGS, ['environment', 'testing']]);
+    expect(await (await env.request('/settings')).text()).toContain('<code id="api-url">https://api-platform.testing.supertext.com/v1/</code>');
+    env.supertextRequests.length = 0;
+    await env.translate('site-page', '102', ['de-ch'], true);
+    expect(translateCalls(env).every((call) => call === 'POST api-platform.testing.supertext.com/v1/translate/ai/text')).toBe(true);
+
+    // The test button checks the environment on the page; an unknown value is ignored when saving.
+    env.supertextRequests.length = 0;
+    await env.api('POST', '/api/test', { apiKey: 'st_live_typed', classicApi: false, environment: 'staging' });
+    expect(env.supertextRequests).toEqual(['GET api-platform.staging.supertext.com/v1/account']);
+    await env.saveSettings([...V2_SETTINGS, ['environment', 'production']]);
+    expect((await env.store.getAccount(PORTAL_ID))!.environment).toBe('testing');
+  });
+
   it('checks a typed key against the API the checkbox chooses, before saving', async () => {
     const env = setup();
     await env.connect();

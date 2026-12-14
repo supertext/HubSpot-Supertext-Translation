@@ -102,6 +102,39 @@ export function serverApiKey(
   return config.supertextApiKeyAccount === accountId ? key : '';
 }
 
+/** Settings → Supertext API key → *Environment*: which Supertext installation the account talks to. */
+export const SUPERTEXT_ENVIRONMENTS = ['live', 'staging', 'testing'] as const;
+export type SupertextEnvironment = (typeof SUPERTEXT_ENVIRONMENTS)[number];
+
+/** The API base URL of each environment, for the Classic API (v1) and the platform API (v2). */
+export const API_URLS: Record<'classic' | 'platform', Record<SupertextEnvironment, string>> = {
+  classic: {
+    live: 'https://api.supertext.com/v1/',
+    staging: 'https://api.staging.supertext.com/v1/',
+    testing: 'https://api.testing.supertext.com/v1/',
+  },
+  platform: {
+    live: 'https://api-platform.supertext.com/v1/',
+    staging: 'https://api-platform.staging.supertext.com/v1/',
+    testing: 'https://api-platform.testing.supertext.com/v1/',
+  },
+};
+
+/** An account's environment: its own choice, else live. */
+export function environmentOf(account: { environment?: string }): SupertextEnvironment {
+  return (SUPERTEXT_ENVIRONMENTS as readonly string[]).includes(account.environment ?? '') ? (account.environment as SupertextEnvironment) : 'live';
+}
+
+/**
+ * The base URL a client uses for one API and environment. Live: SUPERTEXT_API_ENDPOINT /
+ * SUPERTEXT_API_V2_ENDPOINT when set (tests and stand-ins), else the live API. Staging and testing:
+ * their own URL, whatever the variables say.
+ */
+export function apiBaseUrl(config: Pick<Config, 'supertextEndpoint' | 'supertextEndpointV2'>, classic: boolean, environment: SupertextEnvironment): string {
+  if (environment === 'live') return (classic ? config.supertextEndpoint : config.supertextEndpointV2) || API_URLS[classic ? 'classic' : 'platform'].live;
+  return API_URLS[classic ? 'classic' : 'platform'][environment];
+}
+
 /**
  * *Classic API* for an account: its own choice (Settings → Supertext API key), else checked: the
  * Classic API is the default for every account (new ones and those from before the setting) until

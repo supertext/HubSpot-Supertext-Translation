@@ -139,8 +139,11 @@ export const it: Messages = {
     'Salvato, tranne questi codici, che non sono codici Supertext (ne scelga uno dall’elenco, per esempio de-CH o es): {codes}.',
   'settings.apiKey.heading': 'Chiave API Supertext',
   'settings.apiKey.classic': 'API classica',
-  'settings.apiKey.classicHint':
-    'Attivata: l’API classica di Supertext, con una chiave API di supertext.com → Integrations → API. Disattivata: la nuova API di piattaforma di Supertext, con una chiave di workspace (inizia con st_live_) di platform.supertext.com → Settings → Integrations → API keys.',
+  'settings.apiKey.classicHint': 'Scelga tra l’API Supertext classica e la nuova API Platform (consigliata).',
+  'settings.apiKey.environment': 'Ambiente',
+  'settings.apiKey.environment.live': 'Produzione',
+  'settings.apiKey.environment.staging': 'Staging',
+  'settings.apiKey.environment.testing': 'Test',
   'settings.apiKey.label': 'Chiave API',
   'settings.apiKey.placeholder': 'Incolli la Sua chiave API Supertext',
   'settings.apiKey.placeholderSaved': 'È salvata una chiave (cifrata). Ne inserisca una nuova per sostituirla.',

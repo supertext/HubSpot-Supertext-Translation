@@ -23,7 +23,7 @@ import {
 import { SDK_VERSION } from 'supertext-sdk';
 import { apiKeyFingerprint, SupertextClient as SdkClient, type ApiKeyCheck, type SupertextClientOptions } from 'supertext-sdk/v1';
 import { apiKeyFingerprint as apiKeyFingerprintV2, SupertextClient as SdkClientV2 } from 'supertext-sdk/v2';
-import { serverApiKey, usesClassicApi, type Config } from './config.js';
+import { apiBaseUrl, environmentOf, serverApiKey, usesClassicApi, type Config, type SupertextEnvironment } from './config.js';
 import type { Account, Store } from './store/store.js';
 import { USER_AGENT } from './supertext/client.js';
 import { VERSION } from './version.js';
@@ -91,7 +91,7 @@ export class Reporting {
       system: { name: 'HubSpot', version: null },
       sdkVersion: SDK_VERSION,
       callbackUrl: null,
-      keyChecker: this.keyChecker(usesClassicApi(config, account)),
+      keyChecker: this.keyChecker(usesClassicApi(config, account), environmentOf(account)),
       ...(languages ? { languages: () => languages } : {}),
       ...(config.reportUrl ? { reportUrl: config.reportUrl } : {}),
       ...(this.deps.fetch ? { fetch: this.deps.fetch as FetchLike } : {}),
@@ -103,17 +103,17 @@ export class Reporting {
    * The SDK's key check against the configured endpoint, with the app's User-Agent: Classic API
    * `GET features` (v1), else the platform API's `GET account` (v2).
    */
-  keyChecker(classic: boolean): KeyChecker {
+  keyChecker(classic: boolean, environment: SupertextEnvironment = 'live'): KeyChecker {
     const { config } = this.deps;
     const options: SupertextClientOptions = {
       userAgent: USER_AGENT,
       ...(this.deps.fetch ? { fetch: this.deps.fetch as SupertextClientOptions['fetch'] } : {}),
     };
     if (classic) {
-      const v1 = { ...options, baseUrl: config.supertextEndpoint || undefined };
+      const v1 = { ...options, baseUrl: apiBaseUrl(config, true, environment) };
       return { check: (key) => new SdkClient(key, v1).checkApiKey(), fingerprint: apiKeyFingerprint };
     }
-    const v2 = { ...options, baseUrl: config.supertextEndpointV2 || undefined };
+    const v2 = { ...options, baseUrl: apiBaseUrl(config, false, environment) };
     return { check: (key) => new SdkClientV2(key, v2).checkApiKey(), fingerprint: apiKeyFingerprintV2 };
   }
 

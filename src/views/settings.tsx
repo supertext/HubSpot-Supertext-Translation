@@ -3,6 +3,7 @@ import type { ApiKeyCheck } from 'supertext-sdk/v1';
 import type { Translator } from '../i18n/index.js';
 import type { Account } from '../store/store.js';
 import { Reporting } from '../reporting.js';
+import { API_URLS, environmentOf, SUPERTEXT_ENVIRONMENTS } from '../config.js';
 import {
   isLanguage,
   LANGUAGE_CODES,
@@ -150,6 +151,24 @@ export function SettingsPage(props: SettingsPageProps) {
             {t.t('settings.apiKey.classic')}
           </label>
           <p class="help">{t.t('settings.apiKey.classicHint')}</p>
+          <label class="field environment">
+            <span>{t.t('settings.apiKey.environment')}</span>
+            <span class="environment-row">
+              <select name="environment">
+                {SUPERTEXT_ENVIRONMENTS.map((env) => (
+                  <option
+                    value={env}
+                    selected={environmentOf(account) === env}
+                    data-classic-url={API_URLS.classic[env]}
+                    data-platform-url={API_URLS.platform[env]}
+                  >
+                    {t.t(`settings.apiKey.environment.${env}`)}
+                  </option>
+                ))}
+              </select>
+              <code id="api-url">{API_URLS[props.classicApi ? 'classic' : 'platform'][environmentOf(account)]}</code>
+            </span>
+          </label>
           <div data-classic-only hidden={!props.classicApi}>
             <ApiKeyHelp t={t} classic={true} />
           </div>

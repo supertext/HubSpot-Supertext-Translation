@@ -32,6 +32,8 @@ export interface Account {
    * the setting) = checked, see `usesClassicApi` in config.ts.
    */
   classicApi?: boolean;
+  /** Settings → *Environment*: live (default), staging or testing; see environmentOf and API_URLS in config.ts. */
+  environment?: 'live' | 'staging' | 'testing';
   tone: Politeness;
   /** HubSpot code of the content's language, used where an item has none set ("en"); '' = let Supertext detect it. */
   sourceLanguage: string;

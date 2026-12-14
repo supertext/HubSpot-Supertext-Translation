@@ -19,11 +19,12 @@ export function setup(env: Record<string, string> = {}) {
     const url = new URL(request.url);
     const host = url.host;
     if (host === 'hubspot.test') return hubspot.handle(request);
-    if (host === 'supertext.test' || host === 'review.test' || host === 'supertext-v2.test') {
-      supertextRequests.push(`${request.method} ${host}${url.pathname}`);
-    }
-    if (host === 'supertext-v2.test') return supertext.handleV2(request);
-    if (host === 'supertext.test' || host === 'review.test' || host === 'center.test') return supertext.handle(request);
+    // Settings → Environment: staging and testing have fixed addresses; the same stand-ins answer them.
+    const classicHosts = ['supertext.test', 'review.test', 'api.staging.supertext.com', 'api.testing.supertext.com'];
+    const platformHosts = ['supertext-v2.test', 'api-platform.staging.supertext.com', 'api-platform.testing.supertext.com'];
+    if (classicHosts.includes(host) || platformHosts.includes(host)) supertextRequests.push(`${request.method} ${host}${url.pathname}`);
+    if (platformHosts.includes(host)) return supertext.handleV2(request);
+    if (classicHosts.includes(host) || host === 'center.test') return supertext.handle(request);
     throw new Error(`Unexpected request to ${request.url}`);
   }) as typeof fetch;
   const config = loadConfig({
