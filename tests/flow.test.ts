@@ -1063,7 +1063,7 @@ describe('Commando Center', () => {
       schema: 1,
       event: 'installed',
       site_url: `https://app.hubspot.com/settings/${PORTAL_ID}`,
-      plugin: { name: 'HubSpot-Supertext-Translation' },
+      plugin: { name: 'hubspot-supertext-translation' },
       system: { name: 'HubSpot' },
       runtime: { name: 'Node.js' },
       api_key_configured: true,

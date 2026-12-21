@@ -4,6 +4,7 @@ All notable changes to Supertext Translation for HubSpot.
 
 ## Unreleased
 
+- Changed: version reports and the ping answer name the plugin by its slug, `hubspot-supertext-translation`: the GitHub repository name in lower case, the identifier Supertext uses for it everywhere (admin plane, platform-api, Plugin Health). It sent `HubSpot-Supertext-Translation` before; Plugin Health maps the old name, so the installation keeps its history. Requests to the Supertext API keep their User-Agent.
 - New: open expert reviews and the ones written into HubSpot appear under *Recent translations* on the Translate page, next to the AI translations, with their status and expected delivery.
 - New: Expert review checks per language pair whether Supertext offers it yet (`GET /features`), as soon as languages are chosen, before any item is. Languages without it are named ("Expert review is not available yet for: Dutch.") and left out of the price; when none of the chosen languages has it, the section says "Expert review is not available yet for this language combination." and hides *Optimise your review* and the briefing. A refusal from Supertext when the price is asked ("Optimisation is not available for en → nl") is handled the same way instead of being shown as an error.
 - Changed: the translate button is off while no language is ticked.
